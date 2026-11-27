@@ -78,8 +78,9 @@ public final class FaceAnimator {
         blink = Math.max(blink, ctrlClose);
 
         // ---- погляд: зіниці трохи випереджають голову + дрібні саккади
-        float yaw = data != null ? data.netHeadYaw() : 0;
-        float pitch = data != null ? data.headPitch() : 0;
+        // голова не повертається далі, ніж може справжня шия
+        float yaw = data != null ? Mth.clamp(Mth.wrapDegrees(data.netHeadYaw()), -75f, 75f) : 0;
+        float pitch = data != null ? Mth.clamp(data.headPitch(), -50f, 50f) : 0;
         if (now >= f.nextSaccadeAt) {
             f.nextSaccadeAt = now + 1.2 + random.nextFloat() * 2.8;
             f.saccadeX = (random.nextFloat() - 0.5f) * 0.10f;

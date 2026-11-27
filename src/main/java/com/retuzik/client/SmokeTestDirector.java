@@ -28,26 +28,33 @@ import java.util.List;
  * У звичайній грі цей клас нічого не робить.
  */
 public final class SmokeTestDirector {
-    private record Shot(String name, Expression expr, BodyPose pose, float catYaw, String action, int delay) {}
+    /** camAngle — звідки дивиться камера навколо кота (0 — спереду, 90 — збоку), dist — відстань, aim — висота точки погляду. */
+    private record Shot(String name, Expression expr, BodyPose pose, float camAngle, float dist, float aim,
+                        String action, int delay) {}
 
     private static final List<Shot> SHOTS = List.of(
-            new Shot("01_front_neutral", Expression.NEUTRAL, BodyPose.STAND, 180, null, 40),
-            new Shot("02_side", Expression.NEUTRAL, BodyPose.STAND, 90, null, 30),
-            new Shot("03_back", Expression.NEUTRAL, BodyPose.STAND, 0, null, 30),
-            new Shot("04_angry", Expression.ANGRY, BodyPose.STAND, 180, null, 40),
-            new Shot("05_cute", Expression.CUTE, BodyPose.STAND, 180, null, 40),
-            new Shot("06_happy", Expression.HAPPY, BodyPose.STAND, 180, null, 40),
-            new Shot("07_sad", Expression.SAD, BodyPose.STAND, 180, null, 40),
-            new Shot("08_scared", Expression.SCARED, BodyPose.STAND, 180, null, 40),
-            new Shot("09_surprised", Expression.SURPRISED, BodyPose.STAND, 180, null, 40),
-            new Shot("10_tired", Expression.TIRED, BodyPose.STAND, 180, null, 40),
-            new Shot("11_curious", Expression.CURIOUS, BodyPose.STAND, 180, null, 40),
-            new Shot("12_sit", Expression.CALM, BodyPose.SIT, 150, null, 40),
-            new Shot("13_lie", Expression.CALM, BodyPose.LIE, 120, null, 40),
-            new Shot("14_sleep", Expression.SLEEPING, BodyPose.SLEEP, 150, null, 50),
-            new Shot("15_wave", Expression.HAPPY, BodyPose.STAND, 180, "wave", 14),
-            new Shot("16_yawn", Expression.NEUTRAL, BodyPose.STAND, 160, "yawn", 22),
-            new Shot("17_dig", Expression.NEUTRAL, BodyPose.STAND, 120, "dig", 6));
+            new Shot("01_front", Expression.NEUTRAL, BodyPose.STAND, 0, 2.6f, 0.8f, null, 40),
+            new Shot("02_three_quarter", Expression.NEUTRAL, BodyPose.STAND, 35, 2.6f, 0.8f, null, 30),
+            new Shot("03_side", Expression.NEUTRAL, BodyPose.STAND, 90, 2.6f, 0.8f, null, 30),
+            new Shot("04_back", Expression.NEUTRAL, BodyPose.STAND, 180, 2.6f, 0.8f, null, 30),
+            new Shot("05_face_neutral", Expression.NEUTRAL, BodyPose.STAND, 0, 1.25f, 1.3f, null, 30),
+            new Shot("06_face_angry", Expression.ANGRY, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("07_face_cute", Expression.CUTE, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("08_face_happy", Expression.HAPPY, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("09_face_sad", Expression.SAD, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("10_face_scared", Expression.SCARED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("11_face_surprised", Expression.SURPRISED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("12_face_tired", Expression.TIRED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("13_face_curious", Expression.CURIOUS, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("14_face_annoyed", Expression.ANNOYED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("15_face_sleeping", Expression.SLEEPING, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
+            new Shot("16_sit", Expression.CALM, BodyPose.SIT, 30, 2.4f, 0.5f, null, 40),
+            new Shot("17_lie", Expression.CALM, BodyPose.LIE, 60, 2.6f, 0.3f, null, 40),
+            new Shot("18_sleep", Expression.SLEEPING, BodyPose.SLEEP, 30, 2.4f, 0.3f, null, 50),
+            new Shot("19_wave", Expression.HAPPY, BodyPose.STAND, 20, 2.6f, 0.9f, "wave", 14),
+            new Shot("20_yawn", Expression.NEUTRAL, BodyPose.STAND, 20, 2.6f, 0.9f, "yawn", 22),
+            new Shot("21_dig", Expression.NEUTRAL, BodyPose.STAND, 60, 2.6f, 0.8f, "dig", 6),
+            new Shot("22_startle", Expression.SCARED, BodyPose.STAND, 30, 2.6f, 0.8f, "startle", 4));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -55,6 +62,7 @@ public final class SmokeTestDirector {
     private static int shotIndex = -1;
     private static int waitLeft;
     private static int catId = -1;
+    private static Vec3 catPos = Vec3.ZERO;
     private static boolean quitting;
 
     private SmokeTestDirector() {}
@@ -92,6 +100,7 @@ public final class SmokeTestDirector {
             applyShot(mc, SHOTS.get(0));
             return;
         }
+        placeCamera(mc, SHOTS.get(shotIndex));
         if (--waitLeft > 0) return;
 
         Shot shot = SHOTS.get(shotIndex);
@@ -109,32 +118,52 @@ public final class SmokeTestDirector {
 
     private static void spawnCat(Minecraft mc) {
         Vec3 p = mc.player.position();
-        mc.player.setYRot(0);
-        mc.player.setXRot(18);
+        catPos = new Vec3(Math.floor(p.x) + 0.5, p.y, Math.floor(p.z) + 3.5);
+        mc.player.getAbilities().flying = true;
         mc.getSingleplayerServer().execute(() -> {
             ServerLevel level = mc.getSingleplayerServer().overworld();
             level.setDayTime(6000);
             level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, level.getServer());
             RetuzikEntity cat = ModEntities.RETUZIK.get().create(level);
             if (cat == null) return;
-            cat.moveTo(p.x, p.y, p.z + 2.3, 180, 0);
+            cat.moveTo(catPos.x, catPos.y, catPos.z, 180, 0);
+            cat.setYHeadRot(180);
+            cat.setYBodyRot(180);
             cat.setNoAi(true);
             level.addFreshEntity(cat);
             catId = cat.getId();
         });
     }
 
+    /** Ставить камеру (гравця) по колу навколо кота, кіт завжди дивиться на північ (yaw 180). */
+    private static void placeCamera(Minecraft mc, Shot shot) {
+        double a = Math.toRadians(shot.camAngle());
+        // перед кота — це -Z; обертаємо точку (0, 0, -dist) навколо Y
+        double cx = catPos.x - Math.sin(a) * shot.dist();
+        double cz = catPos.z - Math.cos(a) * shot.dist();
+        double eye = mc.player.getEyeHeight();
+        double camY = catPos.y + shot.aim() + 0.25 - eye;
+        double dx = catPos.x - cx, dz = catPos.z - cz;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float pitch = (float) Math.toDegrees(Math.atan2((camY + eye) - (catPos.y + shot.aim()), horiz));
+        mc.player.getAbilities().flying = true;
+        mc.player.setDeltaMovement(Vec3.ZERO);
+        mc.player.moveTo(cx, camY, cz, yaw, pitch);
+        mc.player.setYHeadRot(yaw);
+    }
+
     private static void applyShot(Minecraft mc, Shot shot) {
         waitLeft = shot.delay();
-        mc.player.setYRot(0);
-        mc.player.setXRot(18);
+        mc.options.fov().set(shot.dist() < 2 ? 50 : 60);
+        placeCamera(mc, shot);
         mc.getSingleplayerServer().execute(() -> {
             if (!(mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat)) return;
             cat.setExpressionOverride(shot.expr());
             cat.setBodyPose(shot.pose());
-            cat.setYRot(shot.catYaw());
-            cat.setYBodyRot(shot.catYaw());
-            cat.setYHeadRot(shot.catYaw());
+            cat.setYRot(180);
+            cat.setYBodyRot(180);
+            cat.setYHeadRot(180);
             if (shot.action() != null) cat.triggerAction(shot.action());
         });
     }

@@ -9,6 +9,7 @@ import com.retuzik.registry.ModEntities;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,6 +45,10 @@ public final class RetuzikCommands {
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(RetuzikEntity.ACTIONS, b))
                                 .executes(RetuzikCommands::anim)))
+                .then(Commands.literal("goto")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(RetuzikCommands::gotoPos)))
+                .then(Commands.literal("come").executes(RetuzikCommands::come))
                 .then(Commands.literal("info").executes(RetuzikCommands::info)));
     }
 
@@ -90,12 +95,31 @@ public final class RetuzikCommands {
         return 1;
     }
 
+    private static int gotoPos(CommandContext<CommandSourceStack> c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        net.minecraft.core.BlockPos pos = BlockPosArgument.getLoadedBlockPos(c, "pos");
+        cat.commandMoveTo(pos);
+        c.getSource().sendSuccess(() -> Component.literal("Ретузік іде до " + pos.toShortString()), false);
+        return 1;
+    }
+
+    private static int come(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        cat.commandMoveTo(net.minecraft.core.BlockPos.containing(c.getSource().getPosition()));
+        c.getSource().sendSuccess(() -> Component.literal("Ретузік іде до тебе"), false);
+        return 1;
+    }
+
     private static int info(CommandContext<CommandSourceStack> c) {
         RetuzikEntity cat = nearest(c.getSource());
         if (cat == null) return fail(c.getSource());
-        String text = String.format(Locale.ROOT, "Ретузік: здоровʼя %.1f/%.1f, вираз %s%s",
+        String text = String.format(Locale.ROOT,
+                "Ретузік: здоровʼя %.1f/%.1f, вираз %s%s, рух: %s, складних місць: %d, застрягань: %d, телепортів: %d",
                 cat.getHealth(), cat.getMaxHealth(), cat.getExpression().key(),
-                cat.getExpressionOverride() != null ? " (вручну)" : "");
+                cat.getExpressionOverride() != null ? " (вручну)" : "", cat.movement().status(),
+                cat.getNavMemory().hardSpotCount(), cat.getNavMemory().stuckEvents(), cat.getNavMemory().teleports());
         c.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }

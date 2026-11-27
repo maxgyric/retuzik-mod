@@ -1,6 +1,10 @@
 package com.retuzik.entity;
 
-import com.retuzik.entity.goal.StayNearPlayerGoal;
+import com.retuzik.entity.goal.FollowPlayerGoal;
+import com.retuzik.entity.goal.MoveCommandGoal;
+import com.retuzik.navigation.MovementController;
+import com.retuzik.navigation.NavigationMemory;
+import com.retuzik.navigation.RetuzikNavigation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,6 +21,9 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
@@ -64,9 +71,59 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private Expression expressionOverride;
     private int scaredTicks;
 
+    private final NavigationMemory navMemory = new NavigationMemory();
+    private final MovementController movement = new MovementController(this);
+
     public RetuzikEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
+        // ціни небезпек для пошуку шляху (−1 = ніколи не ступати)
+        this.setPathfindingMalus(PathType.WATER, 4.0f);         // плавати можна, але неохоче
+        this.setPathfindingMalus(PathType.WATER_BORDER, 1.0f);
+        this.setPathfindingMalus(PathType.DANGER_FIRE, 16.0f);   // поруч із вогнем/лавою — дуже неохоче
+        this.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0f);
+        this.setPathfindingMalus(PathType.LAVA, -1.0f);
+        this.setPathfindingMalus(PathType.DANGER_OTHER, 8.0f);
+        this.setPathfindingMalus(PathType.DAMAGE_OTHER, -1.0f);
+        this.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, 8.0f);  // кактуси, ягідні кущі
+        this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0f);
+        this.setPathfindingMalus(PathType.DANGER_POWDER_SNOW, 6.0f);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new RetuzikNavigation(this, level);
+    }
+
+    /** Не стрибає з висоти, що забере багато здоровʼя; коли поранений — ще обережніший. */
+    @Override
+    public int getMaxFallDistance() {
+        return this.getHealth() < this.getMaxHealth() * 0.4f ? 1 : 3;
+    }
+
+    public NavigationMemory getNavMemory() {
+        return this.navMemory;
+    }
+
+    public MovementController movement() {
+        return this.movement;
+    }
+
+    @Nullable
+    private net.minecraft.core.BlockPos commandedPos;
+
+    /** Попросити дійти до точки (команда, автотест, пізніше — доручення). */
+    public void commandMoveTo(net.minecraft.core.BlockPos pos) {
+        this.commandedPos = pos.immutable();
+    }
+
+    @Nullable
+    public net.minecraft.core.BlockPos getCommandedPos() {
+        return this.commandedPos;
+    }
+
+    public void clearCommandedPos() {
+        this.commandedPos = null;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -74,7 +131,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 .add(Attributes.MAX_HEALTH, 20.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.3)
                 .add(Attributes.ATTACK_DAMAGE, 2.0)
-                .add(Attributes.FOLLOW_RANGE, 32.0);
+                .add(Attributes.FOLLOW_RANGE, 48.0);
     }
 
     @Override
@@ -87,7 +144,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     protected void registerGoals() {
         // Тимчасовий набір цілей. Буде замінений системою рішень на етапі 4+.
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new StayNearPlayerGoal(this, 1.15, 10.0, 4.0));
+        this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        this.goalSelector.addGoal(2, new MoveCommandGoal(this));
+        this.goalSelector.addGoal(3, new FollowPlayerGoal(this, 8.0, 3.0));
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0f));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
@@ -112,6 +171,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         super.tick();
         if (this.level().isClientSide) return;
         if (this.scaredTicks > 0) this.scaredTicks--;
+        this.navMemory.decay(this.level().getGameTime());
         this.setExpression(this.computeExpression());
     }
 
@@ -168,6 +228,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.put("NavMemory", this.navMemory.save());
         if (this.expressionOverride != null) {
             tag.putString("ExpressionOverride", this.expressionOverride.key());
         }
@@ -176,6 +237,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.navMemory.load(tag.getCompound("NavMemory"));
         this.expressionOverride = tag.contains("ExpressionOverride")
                 ? Expression.byKey(tag.getString("ExpressionOverride")) : null;
     }

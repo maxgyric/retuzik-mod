@@ -1,0 +1,14 @@
+name: API probe (temporary)
+on:
+  push:
+    paths: ['tools/ci/probe.sh', '.github/workflows/api-probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { java-version: '21', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew createMinecraftArtifacts --stacktrace -q
+      - run: bash tools/ci/probe.sh

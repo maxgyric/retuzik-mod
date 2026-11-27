@@ -3,8 +3,6 @@ package com.retuzik.client;
 import com.retuzik.RetuzikMod;
 import com.retuzik.entity.Expression;
 import com.retuzik.entity.RetuzikEntity;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.TitleScreen;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -14,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Самоперевірка клієнта при першому показі головного меню: чи GeckoLib завантажив модель і
+ * Самоперевірка клієнта при першому показі будь-якого екрана після завантаження: чи GeckoLib завантажив модель і
  * анімації Ретузіка і чи є в моделі всі кістки, яких чекає код. Результат — у logs/latest.log
- * рядком "[Retuzik self-check]". У CI (властивість retuzik.smokeTest=true) гра після цього закривається.
+ * рядком "[Retuzik self-check]".
  */
 public final class ClientSelfCheck {
     private static boolean done;
@@ -24,7 +22,7 @@ public final class ClientSelfCheck {
     private ClientSelfCheck() {}
 
     public static void onScreenInit(ScreenEvent.Init.Post event) {
-        if (done || !(event.getScreen() instanceof TitleScreen)) return;
+        if (done) return;
         done = true;
 
         List<String> problems = new ArrayList<>();
@@ -60,10 +58,6 @@ public final class ClientSelfCheck {
                     anims != null ? anims.animations().size() : 0);
         } else {
             RetuzikMod.LOGGER.error("[Retuzik self-check] FAILED: {}", String.join("; ", problems));
-        }
-
-        if (Boolean.getBoolean("retuzik.smokeTest")) {
-            Minecraft.getInstance().stop();
         }
     }
 }

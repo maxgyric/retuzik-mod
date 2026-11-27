@@ -15,6 +15,10 @@ public final class RetuzikClient {
     public RetuzikClient(IEventBus modBus) {
         modBus.addListener(RetuzikClient::registerRenderers);
         NeoForge.EVENT_BUS.addListener(ClientSelfCheck::onScreenInit);
+        if (SmokeTestDirector.enabled()) {
+            NeoForge.EVENT_BUS.addListener(SmokeTestDirector::onScreenInit);
+            NeoForge.EVENT_BUS.addListener(SmokeTestDirector::onClientTick);
+        }
     }
 
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {

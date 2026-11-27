@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Друкує лише сигнатури потрібних методів (не код), щоб звіряти API 1.21.1.
-set -e
-ls build/moddev/artifacts; JAR=$(find build/moddev/artifacts -name "*-sources.jar" | head -1)
-echo "sources jar: $JAR"
-mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$OLDPWD/$JAR"
-sig() { f=$(find . -path "*$1.java" | head -1); echo "===== $1"; grep -nE "^\s*(public|protected)[^=;]*(\(|\{)|^\s*(public|protected) [^(]*;" "$f" | grep -vE "^\s*[0-9]+:\s*(public|protected) (static )?final [A-Z_ ]+=" | cut -c1-170 | head -${2:-80}; }
-sig net/minecraft/world/level/pathfinder/WalkNodeEvaluator 90
-sig net/minecraft/world/level/pathfinder/NodeEvaluator 60
-sig net/minecraft/world/level/pathfinder/PathfindingContext 40
-sig net/minecraft/world/level/pathfinder/Node 40
-sig net/minecraft/world/level/pathfinder/PathFinder 20
-sig net/minecraft/world/level/pathfinder/Path 50
-sig net/minecraft/world/entity/ai/navigation/PathNavigation 90
-sig net/minecraft/world/entity/ai/navigation/GroundPathNavigation 30
-sig net/minecraft/world/entity/ai/goal/OpenDoorGoal 10
-sig net/minecraft/world/entity/ai/goal/Goal 30
-sig net/minecraft/world/entity/TamableAnimal 70
-echo "===== PathType values"; grep -nE "^\s+[A-Z_]+\(" $(find . -path "*pathfinder/PathType.java") | cut -c1-90
-echo "===== Mob pathfinding/fall/jump"; grep -nE "public .*(Malus|MaxFallDistance|getJumpControl|getMoveControl|getNavigation|createNavigation|setTarget|getTarget|doHurtTarget|isWithinMeleeAttackRange|getMaxHeadYRot|setLeftHanded|getItemBySlot|setItemSlot|pickUpItem|wantsToPickUp|canHoldItem|equipItemIfPossible|getMainHandItem)\(" $(find . -path "*world/entity/Mob.java") | cut -c1-170
-echo "===== LivingEntity climb/swim/hurt"; grep -nE "public .*(onClimbable|isInWater|isUnderWater|getAirSupply|isOnFire|hurt|heal|getLastHurtByMob|eat|getFoodData|isSleeping|startSleeping|stopSleeping|swing|isSprinting|setSprinting|getAttackAnim)\(" $(find . -path "*world/entity/LivingEntity.java") | cut -c1-170
-echo "===== Entity"; grep -nE "public .*(teleportTo|moveTo|isInLava|fallDistance|getBlockPosBelowThatAffectsMyMovement|level\(\)|onGround\(|isInWaterOrBubble|isInWaterOrRain|isInPowderSnow)\(" $(find . -path "*world/entity/Entity.java") | cut -c1-170
-echo "===== Level time/weather"; grep -nE "public .*(isNight|isDay|isRaining|isThundering|getDayTime|getBrightness|getMaxLocalRawBrightness|canSeeSky)\(" $(find . -path "*world/level/Level.java") $(find . -path "*world/level/LevelReader.java") $(find . -path "*world/level/BlockAndTintGetter.java") | cut -c1-170
+# Друкує лише сигнатури (javap), щоб звіряти API Minecraft 1.21.1 + NeoForge. Без коду.
+JAR=build/moddev/artifacts/neoforge-21.1.267.jar
+CP="$JAR"
+p() { echo "===== $1"; javap -cp "$CP" -p "$1" 2>&1 | grep -vE "^\s*(private|static \{)" | cut -c1-200 | head -${2:-120}; }
+p net.minecraft.world.level.pathfinder.WalkNodeEvaluator
+p net.minecraft.world.level.pathfinder.NodeEvaluator
+p net.minecraft.world.level.pathfinder.PathfindingContext
+p net.minecraft.world.level.pathfinder.Node 60
+p net.minecraft.world.level.pathfinder.PathFinder
+p net.minecraft.world.level.pathfinder.Path
+p net.minecraft.world.level.pathfinder.PathType 60
+p net.minecraft.world.entity.ai.navigation.PathNavigation
+p net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+p net.minecraft.world.entity.ai.goal.OpenDoorGoal
+p net.minecraft.world.entity.ai.goal.Goal
+p net.minecraft.world.entity.ai.control.MoveControl
+p net.minecraft.world.entity.ai.control.JumpControl
+p net.minecraft.world.entity.TamableAnimal
+p net.minecraft.world.entity.Mob 400 | grep -E "Malus|Fall|Control|Navigation|Target|Hurt|Item|Slot|PickUp|Equip|Hand|Leash|Jump|Persist|NoAi|ambient|Sound"
+p net.minecraft.world.entity.LivingEntity 600 | grep -E "Climb|Water|Air|Fire|hurt|heal|eat|Sleep|swing|Sprint|Attack|LastHurt|Food|Armor|Effect|canBreathe|isInvulnerable|knockback|die"
+p net.minecraft.world.entity.Entity 900 | grep -E "teleport|moveTo|Lava|fallDistance|level\(|onGround|Water|Powder|isFree|getBoundingBox|blockPosition|getOnPos|position\(|isPassenger|getDimensions"
+p net.minecraft.world.level.Level 500 | grep -E "isNight|isDay|Raining|Thundering|DayTime|explode"

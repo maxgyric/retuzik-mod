@@ -28,7 +28,7 @@ import java.util.List;
  * У звичайній грі цей клас нічого не робить.
  */
 public final class SmokeTestDirector {
-    private record Shot(String name, Expression expr, BodyPose pose, float catYaw, String action, int wait) {}
+    private record Shot(String name, Expression expr, BodyPose pose, float catYaw, String action, int delay) {}
 
     private static final List<Shot> SHOTS = List.of(
             new Shot("01_front_neutral", Expression.NEUTRAL, BodyPose.STAND, 180, null, 40),
@@ -125,7 +125,7 @@ public final class SmokeTestDirector {
     }
 
     private static void applyShot(Minecraft mc, Shot shot) {
-        waitLeft = shot.wait();
+        waitLeft = shot.delay();
         mc.player.setYRot(0);
         mc.player.setXRot(18);
         mc.getSingleplayerServer().execute(() -> {

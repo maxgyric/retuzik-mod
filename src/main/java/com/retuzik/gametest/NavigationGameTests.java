@@ -123,6 +123,43 @@ public final class NavigationGameTests {
         arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 1), to), to, TIMEOUT);
     }
 
+    /** Діагностика: чи ходить звичайна свиня на цій арені (ванільна навігація). */
+    @GameTest(template = "arena16", timeoutTicks = 400)
+    public static void diagVanillaPigWalks(GameTestHelper h) {
+        net.minecraft.world.entity.animal.Pig pig = h.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(8, 1, 2));
+        BlockPos to = new BlockPos(8, 1, 13);
+        h.runAfterDelay(5, () -> {
+            net.minecraft.world.level.pathfinder.Path p = pig.getNavigation().createPath(h.absolutePos(to), 1);
+            RetuzikMod.LOGGER.info("[Retuzik test] свиня: шлях {} вузлів, досяжний={}", p == null ? -1 : p.getNodeCount(), p != null && p.canReach());
+            pig.getNavigation().moveTo(p, 1.0);
+        });
+        h.runAfterDelay(380, () -> {
+            RetuzikMod.LOGGER.info("[Retuzik test] свиня дійшла? відстань {}", pig.position().distanceTo(h.absoluteVec(to.getCenter())));
+            h.succeed();
+        });
+    }
+
+    /** Діагностика: Ретузік із ванільним оцінювачем вузлів. */
+    @GameTest(template = "arena16", timeoutTicks = 400)
+    public static void diagCatVanillaEvaluator(GameTestHelper h) {
+        com.retuzik.navigation.RetuzikNavigation.debugUseVanillaEvaluator = true;
+        RetuzikEntity cat;
+        try {
+            cat = h.spawn(ModEntities.RETUZIK.get(), new BlockPos(8, 1, 2));
+        } finally {
+            com.retuzik.navigation.RetuzikNavigation.debugUseVanillaEvaluator = false;
+        }
+        BlockPos to = new BlockPos(8, 1, 13);
+        RetuzikEntity c = cat;
+        h.runAfterDelay(5, () -> {
+            net.minecraft.world.level.pathfinder.Path p = c.getNavigation().createPath(h.absolutePos(to), 1);
+            RetuzikMod.LOGGER.info("[Retuzik test] кіт (ванільний оцінювач): шлях {} вузлів, досяжний={}", p == null ? -1 : p.getNodeCount(), p != null && p.canReach());
+            net.minecraft.world.level.pathfinder.Path p2 = c.getNavigation().createPath(h.absolutePos(to), 0);
+            RetuzikMod.LOGGER.info("[Retuzik test] кіт accuracy0: шлях {} вузлів, досяжний={}, maxFall={}", p2 == null ? -1 : p2.getNodeCount(), p2 != null && p2.canReach(), c.getMaxFallDistance());
+        });
+        h.runAfterDelay(20, h::succeed);
+    }
+
     /** Памʼять складних місць зберігається й завантажується. */
     @GameTest(template = "floor5", timeoutTicks = 20)
     public static void navMemorySaves(GameTestHelper h) {

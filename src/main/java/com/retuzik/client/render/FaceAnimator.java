@@ -147,55 +147,76 @@ public final class FaceAnimator {
         }
     }
 
+    /** Наскільки «квадратні» кути ока: 2 — еліпс, більше — заокруглений прямокутник. */
+    private static final double EYE_ROUND = 2.8;
+    /** Форма зіниці: 2 — овал. */
+    private static final double PUPIL_ROUND = 2.2;
+
+    /** Напівширина суперeліпса на висоті t (−1..1). */
+    private static float superHalf(float t, double p) {
+        double a = Math.min(1.0, Math.abs(t));
+        return (float) Math.pow(1.0 - Math.pow(a, p), 1.0 / p);
+    }
+
     private static void applyEye(AnimationProcessor<RetuzikEntity> bones, FaceState f, String side, int sgn,
                                  float blink, float pupilMul) {
-        float vt = Math.min(f.vt, 1f - blink * (1f - 1f / N));
-        float vb = Math.min(f.vb, vt - 0.5f / N);
-        float lo0 = Mth.lerp(blink, f.lo[0], Math.max(f.lo[0], 0.12f));
-        float hi0 = Mth.lerp(blink, f.hi[0], Math.min(f.hi[0], 0.88f));
+        float vt = Math.min(f.vt, 1f - blink * (1f - Expression.CLOSED_SLIT));
+        float vb = Math.min(f.vb, vt - 1f / N);
         // зіниці зсуваються в один бік світу: для правого ока «назовні» — це інший напрям
         float cx = f.pupilX + sgn * f.gazeX;
         float cy = f.pupilY + f.gazeY;
         float pw = f.pupilW * pupilMul;
         float ph = f.pupilH * pupilMul;
+        float winH = Math.max(1e-3f, vt - vb);
 
         for (int r = 0; r < N; r++) {
-            float lo = r == 0 ? lo0 : f.lo[r];
-            float hi = r == 0 ? hi0 : f.hi[r];
             float bot = Math.max(vb, (float) r / N);
             float top = Math.min(vt, (float) (r + 1) / N);
             float frac = (top - bot) * N;
-            float w = hi - lo;
             GeoBone row = bones.getBone("eyerow_" + side + r);
             GeoBone pup = bones.getBone("pupilrow_" + side + r);
             if (row == null || pup == null) continue;
+
+            // заокруглення кутів відносно видимої частини ока (тому й прищур має мʼякі краї)
+            float vc = (bot + top) / 2;
+            float m = superHalf((vc - vb) / winH * 2f - 1f, EYE_ROUND);
+            float lo = Math.max(f.lo[r], 0.5f - 0.5f * m);
+            float hi = Math.min(f.hi[r], 0.5f + 0.5f * m);
+            float w = hi - lo;
             if (frac < 0.02f || w < 0.01f) {
                 row.setHidden(true);
                 pup.setHidden(true);
                 continue;
             }
-            float rowCenter = (r + 0.5f) / N;
+            float rowCenter = Expression.rowCenter(r);
             row.setHidden(false);
             row.setScaleX(w);
             row.setScaleY(frac);
             row.setPosX(sgn * ((lo + hi) / 2 - 0.5f) * EYE_W);
-            row.setPosY(((bot + top) / 2 - rowCenter) * EYE_H);
+            row.setPosY((vc - rowCenter) * EYE_H);
 
-            float u0 = Math.max(lo, cx - pw / 2), u1 = Math.min(hi, cx + pw / 2);
+            // зіниця — овал, обрізаний формою ока
             float v0 = Math.max(bot, cy - ph / 2), v1 = Math.min(top, cy + ph / 2);
-            if (u1 - u0 < 0.01f || v1 - v0 < 0.005f) {
+            if (v1 - v0 < 0.005f || pw < 0.01f) {
+                pup.setHidden(true);
+                continue;
+            }
+            float pvc = (v0 + v1) / 2;
+            float half = pw / 2 * superHalf((pvc - cy) / (ph / 2), PUPIL_ROUND);
+            float u0 = Math.max(lo, cx - half), u1 = Math.min(hi, cx + half);
+            if (u1 - u0 < 0.01f) {
                 pup.setHidden(true);
             } else {
                 pup.setHidden(false);
                 pup.setScaleX(u1 - u0);
                 pup.setScaleY((v1 - v0) * N);
                 pup.setPosX(sgn * ((u0 + u1) / 2 - 0.5f) * EYE_W);
-                pup.setPosY(((v0 + v1) / 2 - rowCenter) * EYE_H);
+                pup.setPosY((pvc - rowCenter) * EYE_H);
             }
         }
 
-        shine(bones, "shine_big_" + side, f, sgn, cx + pw * 0.22f, cy + ph * 0.22f, 1.0f, pw, vb, vt, lo0, hi0);
-        shine(bones, "shine_small_" + side, f, sgn, cx - pw * 0.25f, cy - ph * 0.25f, 0.8f, pw, vb, vt, lo0, hi0);
+        shine(bones, "shine_big_" + side, f, sgn, cx + pw * 0.2f, cy + ph * 0.2f, 1.0f, pw, vb, vt);
+        shine(bones, "shine_small_" + side, f, sgn, cx - pw * 0.22f, cy - ph * 0.24f, 0.8f, pw, vb, vt);
 
         GeoBone eye = bones.getBone("eye_" + side);
         if (eye != null) {
@@ -205,14 +226,15 @@ public final class FaceAnimator {
     }
 
     private static void shine(AnimationProcessor<RetuzikEntity> bones, String name, FaceState f, int sgn,
-                              float u, float v, float k, float pw, float vb, float vt, float lo0, float hi0) {
+                              float u, float v, float k, float pw, float vb, float vt) {
         GeoBone b = bones.getBone(name);
         if (b == null) return;
         float sc = f.shine * k * Math.min(1f, pw / 0.5f);
         int r = Mth.clamp((int) (v * N), 0, N - 1);
-        float lo = r == 0 ? lo0 : f.lo[r];
-        float hi = r == 0 ? hi0 : f.hi[r];
-        boolean visible = v >= vb && v <= vt && u >= lo && u <= hi;
+        float m = superHalf((v - vb) / Math.max(1e-3f, vt - vb) * 2f - 1f, EYE_ROUND);
+        float lo = Math.max(f.lo[r], 0.5f - 0.5f * m) + 0.06f;
+        float hi = Math.min(f.hi[r], 0.5f + 0.5f * m) - 0.06f;
+        boolean visible = v >= vb + 0.05f && v <= vt - 0.05f && u >= lo && u <= hi;
         if (sc < 0.05f || !visible) {
             b.setHidden(true);
             return;

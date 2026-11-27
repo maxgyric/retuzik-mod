@@ -139,7 +139,7 @@ def mirror_x(origin, size):
 # очі: трохи більші за попередні, виходять за край голови (як у референсі)
 EYE_INNER, EYE_OUTER = 0.9, 5.0     # по X від центру голови (для лівого ока; праве — дзеркально)
 EYE_Y0, EYE_H = 26.25, 3.5
-EYE_ROWS = 7
+EYE_ROWS = 14
 ROW_H = EYE_H / EYE_ROWS
 
 
@@ -172,9 +172,13 @@ def build_geometry():
             bone(f"pupilrow_{side}{r}", f"eye_{side}", [ecx, y0 + ROW_H / 2, -5.03],
                  cubes=[faced(X(po, ps), ps, solid_uv(PUPIL))])
         for nm, sz in (("shine_big", 0.9), ("shine_small", 0.5)):
-            so, ss = [ (EYE_INNER + EYE_OUTER) / 2 - sz / 2, EYE_Y0 + EYE_H / 2 - sz / 2, -5.11], [sz, sz, 0.05]
-            bone(f"{nm}_{side}", f"eye_{side}", [ecx, EYE_Y0 + EYE_H / 2, -5.09],
-                 cubes=[faced(X(so, ss), ss, solid_uv(SHINE))])
+            # відблиск — «хрестик» із двох брусків, тож виглядає круглим, а не квадратним
+            cxm, cym = (EYE_INNER + EYE_OUTER) / 2, EYE_Y0 + EYE_H / 2
+            k = sz * 0.62
+            a_o, a_s = [cxm - sz / 2, cym - k / 2, -5.11], [sz, k, 0.05]
+            b_o, b_s = [cxm - k / 2, cym - sz / 2, -5.11], [k, sz, 0.05]
+            bone(f"{nm}_{side}", f"eye_{side}", [ecx, cym, -5.09],
+                 cubes=[faced(X(a_o, a_s), a_s, solid_uv(SHINE)), faced(X(b_o, b_s), b_s, solid_uv(SHINE))])
         # котячі вуха на маківці
         ear_u = 56 if sgn > 0 else 60
         bo, bs = [1.0, 32.0, -1.5], [3.0, 2.0, 1.0]
@@ -557,107 +561,115 @@ def anim_json(defs):
 
 # ---------------------------------------------------------------- вирази (дзеркало Java Expression / FaceAnimator)
 # Форма ока задається по рядках (0 — нижній). u: 0 — край біля носа, 1 — зовнішній край.
-#   lo[r], hi[r] — видима частина рядка;  vb..vt — видима висота (0..1);
-#   pupil = (cx, cy, w, h) у тих самих 0..1;  shine — розмір відблисків;  eye_scale — «вирячені» очі.
+#   lo[r], hi[r] — «характер» форми (скоси, арки); кути заокруглює суперeліпс у eye_bones().
+#   vb..vt — видима висота (0..1);  pupil = (cx, cy, w, h) — овал;  shine — відблиски.
 N = EYE_ROWS
+CLOSED_SLIT = 2.0 / N
+EYE_ROUND = 2.8
+PUPIL_ROUND = 2.2
 
 
-def full():
-    return [0.0] * N, [1.0] * N
+def rc(r):
+    return (r + 0.5) / N
 
 
-def slant_inner(k, start):
-    return [min(1.0, max(0.0, (r - start) / (N - 1 - start))) * k for r in range(N)]
+def cl01(v):
+    return max(0.0, min(1.0, v))
 
 
-def slant_outer(k, start):
-    return [1.0 - min(1.0, max(0.0, (r - start) / (N - 1 - start))) * k for r in range(N)]
+def shape(lo=None, hi=None, vb=0.0, vt=1.0, pupil=(0.36, 0.58, 0.40, 0.52), shine=0.0, eye_scale=1.0):
+    return dict(lo=lo or [0.0] * N, hi=hi or [1.0] * N, vb=vb, vt=vt, pupil=pupil, shine=shine, eye_scale=eye_scale)
 
 
-def shape(lo=None, hi=None, vb=0.0, vt=1.0, pupil=(0.34, 0.58, 0.40, 0.55), shine=0.0, eye_scale=1.0):
-    flo, fhi = full()
-    return dict(lo=lo or flo, hi=hi or fhi, vb=vb, vt=vt, pupil=pupil, shine=shine, eye_scale=eye_scale)
+def slant(v0, v1, k, outer):
+    out = []
+    for r in range(N):
+        t = cl01((rc(r) - v0) / (v1 - v0)) * k
+        out.append(1 - t if outer else t)
+    return out
 
 
 def happy_shape():
-    lo, hi = full()
-    lo[6], hi[6] = 0.30, 0.70
-    lo[5], hi[5] = 0.12, 0.88
-    return shape(lo, hi, vb=0.30, pupil=(0.5, 0.62, 0.56, 0.5), shine=0.7)
+    lo, hi = [0.0] * N, [1.0] * N
+    for r in range(N):
+        v = rc(r)
+        if v > 0.6:
+            c = ((v - 0.6) / 0.4) ** 1.6 * 0.34
+            lo[r], hi[r] = c, 1 - c
+    return shape(lo, hi, vb=0.30, pupil=(0.5, 0.62, 0.5, 0.46), shine=0.7)
 
 
 def tired_shape():
-    lo, hi = full()
-    hi[3] = 0.9
-    return shape(lo, hi, vt=0.5, pupil=(0.5, 0.3, 0.42, 0.4))
-
-
-def sleeping_shape():
-    lo, hi = full()
-    lo[0], hi[0] = 0.12, 0.88
-    return shape(lo, hi, vt=1.0 / N, pupil=(0.5, 0.5, 0.0, 0.0))
+    hi = [1 - cl01((rc(r) - 0.3) / 0.2) * 0.1 for r in range(N)]
+    return shape(hi=hi, vt=0.5, pupil=(0.5, 0.3, 0.42, 0.4))
 
 
 #  (форма ока,  вуха вперед°, вуха вбік°, нахил голови°, хвіст вниз°, рот)
 EXPRESSIONS = {
     "neutral":   (shape(), 0, 0, 0, 0, 0),
-    "cute":      (shape(pupil=(0.5, 0.6, 0.86, 0.78), shine=1.0), 6, -4, 8, -12, 0),
+    "cute":      (shape(pupil=(0.5, 0.58, 0.80, 0.80), shine=1.0), 6, -4, 8, -12, 0),
     "happy":     (happy_shape(), 4, -6, 0, -18, 0.15),
-    "calm":      (shape(vt=0.6, pupil=(0.45, 0.4, 0.45, 0.5)), 0, 10, 0, 0, 0),
-    "curious":   (shape(pupil=(0.5, 0.55, 0.62, 0.7), shine=0.8, eye_scale=1.05), 14, -6, 14, -10, 0),
-    "scared":    (shape(pupil=(0.5, 0.55, 0.2, 0.28), shine=0.3, eye_scale=1.08), -45, 35, 0, 60, 0.2),
-    "angry":     (shape(lo=slant_inner(0.78, 0.5), pupil=(0.3, 0.32, 0.36, 0.42)), -30, 22, 0, 10, 0.25),
-    "sad":       (shape(hi=slant_outer(0.7, 1.5), pupil=(0.5, 0.42, 0.5, 0.55), shine=0.6), -12, 30, -6, 45, 0),
+    "calm":      (shape(vt=0.6, pupil=(0.45, 0.38, 0.42, 0.5)), 0, 10, 0, 0, 0),
+    "curious":   (shape(pupil=(0.5, 0.55, 0.6, 0.66), shine=0.8, eye_scale=1.05), 14, -6, 14, -10, 0),
+    "scared":    (shape(pupil=(0.5, 0.55, 0.22, 0.3), shine=0.3, eye_scale=1.08), -45, 35, 0, 60, 0.2),
+    "angry":     (shape(lo=slant(0.14, 0.93, 0.78, False), pupil=(0.32, 0.32, 0.36, 0.42)), -30, 22, 0, 10, 0.25),
+    "sad":       (shape(hi=slant(0.28, 0.93, 0.7, True), pupil=(0.5, 0.42, 0.5, 0.55), shine=0.6), -12, 30, -6, 45, 0),
     "tired":     (tired_shape(), -6, 20, 0, 25, 0),
     "surprised": (shape(pupil=(0.5, 0.55, 0.3, 0.38), shine=0.4, eye_scale=1.12), 15, -12, 0, -20, 0.5),
-    "annoyed":   (shape(vt=0.55, pupil=(0.3, 0.35, 0.35, 0.4)), -14, 14, 0, 10, 0),
-    "sleeping":  (sleeping_shape(), -8, 18, 0, 30, 0),
+    "annoyed":   (shape(vt=0.55, pupil=(0.32, 0.3, 0.36, 0.42)), -14, 14, 0, 10, 0),
+    "sleeping":  (shape(vt=CLOSED_SLIT, pupil=(0.5, 0.5, 0.0, 0.0)), -8, 18, 0, 30, 0),
 }
 EYE_W = EYE_OUTER - EYE_INNER
 
 
+def super_half(t, p):
+    a = min(1.0, abs(t))
+    return (1 - a ** p) ** (1 / p)
+
+
 def eye_bones(sh, sgn, side, blink=0.0, gaze=(0.0, 0.0), pupil_mul=1.0):
-    """Обчислює трансформації рядків ока. Точно та сама математика, що в Java FaceAnimator."""
+    """Точно та сама математика, що в Java FaceAnimator.applyEye()."""
     f = {}
-    vt = min(sh["vt"], 1.0 - blink * (1.0 - 1.0 / N))
-    vb = min(sh["vb"], vt - 1.0 / N * 0.5)
-    lo = list(sh["lo"])
-    hi = list(sh["hi"])
-    lo[0] = lo[0] + (max(lo[0], 0.12) - lo[0]) * blink
-    hi[0] = hi[0] + (min(hi[0], 0.88) - hi[0]) * blink
+    vt = min(sh["vt"], 1 - blink * (1 - CLOSED_SLIT))
+    vb = min(sh["vb"], vt - 1 / N)
     cx, cy, pw, ph = sh["pupil"]
-    cx += gaze[0]
+    cx += sgn * gaze[0]
     cy += gaze[1]
     pw *= pupil_mul
     ph *= pupil_mul
+    win = max(1e-3, vt - vb)
     for r in range(N):
-        bot = max(vb, r / N)
-        top = min(vt, (r + 1) / N)
+        bot, top = max(vb, r / N), min(vt, (r + 1) / N)
         frac = (top - bot) * N
-        w = hi[r] - lo[r]
-        name = f"eyerow_{side}{r}"
+        vc = (bot + top) / 2
+        m = super_half((vc - vb) / win * 2 - 1, EYE_ROUND)
+        lo, hi = max(sh["lo"][r], 0.5 - 0.5 * m), min(sh["hi"][r], 0.5 + 0.5 * m)
+        w = hi - lo
         if frac < 0.02 or w < 0.01:
-            f[name] = {"hide": True}
+            f[f"eyerow_{side}{r}"] = {"hide": True}
             f[f"pupilrow_{side}{r}"] = {"hide": True}
             continue
-        mid = (lo[r] + hi[r]) / 2
-        f[name] = {"sx": w, "px": sgn * (mid - 0.5) * EYE_W,
-                   "sy": frac, "py": ((bot + top) / 2 - (r + 0.5) / N) * EYE_H}
-        u0, u1 = max(lo[r], cx - pw / 2), min(hi[r], cx + pw / 2)
+        f[f"eyerow_{side}{r}"] = {"sx": w, "px": sgn * ((lo + hi) / 2 - 0.5) * EYE_W, "sy": frac,
+                                  "py": (vc - rc(r)) * EYE_H}
         v0, v1 = max(bot, cy - ph / 2), min(top, cy + ph / 2)
-        if u1 - u0 < 0.01 or v1 - v0 < 0.005:
+        if v1 - v0 < 0.005 or pw < 0.01:
+            f[f"pupilrow_{side}{r}"] = {"hide": True}
+            continue
+        pvc = (v0 + v1) / 2
+        half = pw / 2 * super_half((pvc - cy) / (ph / 2), PUPIL_ROUND)
+        u0, u1 = max(lo, cx - half), min(hi, cx + half)
+        if u1 - u0 < 0.01:
             f[f"pupilrow_{side}{r}"] = {"hide": True}
         else:
             f[f"pupilrow_{side}{r}"] = {"sx": u1 - u0, "px": sgn * ((u0 + u1) / 2 - 0.5) * EYE_W,
-                                        "sy": (v1 - v0) * N, "py": ((v0 + v1) / 2 - (r + 0.5) / N) * EYE_H}
-
-    def visible(u, v):
-        r = min(N - 1, max(0, int(v * N)))
-        return vb <= v <= vt and lo[r] <= u <= hi[r]
-    for nm, du, dv, k in (("shine_big", 0.22, 0.22, 1.0), ("shine_small", -0.25, -0.25, 0.8)):
+                                        "sy": (v1 - v0) * N, "py": (pvc - rc(r)) * EYE_H}
+    for nm, du, dv, k in (("shine_big", 0.2, 0.2, 1.0), ("shine_small", -0.22, -0.24, 0.8)):
         u, v = cx + pw * du, cy + ph * dv
         sc = sh["shine"] * k * min(1.0, pw / 0.5)
-        if sc < 0.05 or not visible(u, v):
+        r = min(N - 1, max(0, int(v * N)))
+        m = super_half((v - vb) / win * 2 - 1, EYE_ROUND)
+        lo, hi = max(sh["lo"][r], 0.5 - 0.5 * m) + 0.06, min(sh["hi"][r], 0.5 + 0.5 * m) - 0.06
+        if sc < 0.05 or not (vb + 0.05 <= v <= vt - 0.05 and lo <= u <= hi):
             f[f"{nm}_{side}"] = {"hide": True}
         else:
             f[f"{nm}_{side}"] = {"sx": sc, "sy": sc, "px": sgn * (u - 0.5) * EYE_W, "py": (v - 0.5) * EYE_H}

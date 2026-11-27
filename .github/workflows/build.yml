@@ -27,6 +27,23 @@ jobs:
       - name: Run game tests (real Minecraft server)
         run: ./gradlew runGameTestServer --stacktrace
 
+      - name: Client smoke test (title screen under Xvfb)
+        env:
+          RETUZIK_SMOKE_TEST: 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils > /dev/null
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --stacktrace || true
+          grep -a "Retuzik self-check" run/logs/latest.log
+          grep -aq "\[Retuzik self-check\] OK" run/logs/latest.log
+
+      - name: Upload client log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-log
+          path: run/logs/latest.log
+          if-no-files-found: ignore
+
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:

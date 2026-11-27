@@ -92,13 +92,13 @@ public final class NavigationGameTests {
         arriveSafely(h, spawnAndSend(h, at(4, 1, 2), to), to, TIMEOUT);
     }
 
-    /** Канал з водою через усю арену: перейти вбрід/перепливти. */
+    /** «Річка» через усю арену: глибина 2, поверхня врівень із землею — треба перепливти. */
     @GameTest(template = "arena16", timeoutTicks = 760)
     public static void crossesWater(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int z = 6; z <= 9; z++) {
                 h.setBlock(at(x, 0, z), Blocks.WATER);
-                h.setBlock(at(x, 1, z), Blocks.WATER);
+                h.setBlock(at(x, -1, z), Blocks.WATER);
             }
         }
         BlockPos to = at(8, 1, 13);

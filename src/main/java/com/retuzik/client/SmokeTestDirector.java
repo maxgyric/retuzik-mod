@@ -63,6 +63,9 @@ public final class SmokeTestDirector {
     private static int waitLeft;
     private static int catId = -1;
     private static Vec3 catPos = Vec3.ZERO;
+    /** Скільки тіків камера «осідає» на новому місці, перш ніж запускати дію. */
+    private static final int SETTLE = 20;
+    private static int settleLeft;
     private static boolean quitting;
 
     private SmokeTestDirector() {}
@@ -109,6 +112,16 @@ public final class SmokeTestDirector {
                     cat.moveTo(cat.getX(), cat.getY(), cat.getZ() - 0.13, 180, 0);
                 }
             });
+        }
+        if (settleLeft > 0) {
+            if (--settleLeft == 0 && cur.action() != null) {
+                mc.getSingleplayerServer().execute(() -> {
+                    if (mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat) {
+                        cat.triggerAction(cur.action());
+                    }
+                });
+            }
+            return;
         }
         if (--waitLeft > 0) return;
 
@@ -164,6 +177,7 @@ public final class SmokeTestDirector {
 
     private static void applyShot(Minecraft mc, Shot shot) {
         waitLeft = shot.delay();
+        settleLeft = shot.action() != null ? SETTLE : 0;
         mc.options.fov().set(shot.dist() < 2 ? 50 : 60);
         placeCamera(mc, shot);
         mc.getSingleplayerServer().execute(() -> {
@@ -173,7 +187,6 @@ public final class SmokeTestDirector {
             cat.setYRot(180);
             cat.setYBodyRot(180);
             cat.setYHeadRot(180);
-            if (shot.action() != null) cat.triggerAction(shot.action());
         });
     }
 }

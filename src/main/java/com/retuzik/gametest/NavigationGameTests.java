@@ -52,7 +52,9 @@ public final class NavigationGameTests {
                     h.succeed();
                 } else if (tick == maxTicks) {
                     done[0] = true;
-                    h.fail("Не дійшов: відстань " + String.format("%.1f", d) + ", стан: " + cat.movement().status());
+                    h.fail("Не дійшов: відстань " + String.format("%.1f", d) + ", стан: " + cat.movement().status()
+                            + ", onGround=" + cat.onGround() + ", noAi=" + cat.isNoAi() + ", поз=" + cat.blockPosition()
+                            + ", навігація done=" + cat.getNavigation().isDone());
                 }
             });
         }

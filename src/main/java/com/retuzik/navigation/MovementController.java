@@ -46,6 +46,7 @@ public final class MovementController {
     private int recoveryStage;
     private boolean arrived;
     private String status = "спокій";
+    private String lastPathInfo = "";
 
     public MovementController(RetuzikEntity cat) {
         this.cat = cat;
@@ -86,7 +87,7 @@ public final class MovementController {
     }
 
     public String status() {
-        return this.status;
+        return this.lastPathInfo.isEmpty() ? this.status : this.status + " (" + this.lastPathInfo + ")";
     }
 
     private void resetProgress() {
@@ -155,8 +156,11 @@ public final class MovementController {
                 : this.cat.getNavigation().createPath(BlockPos.containing(goal), 1);
         double s = this.speed;
         if (this.cat.position().distanceTo(goal) > 12 && s < 1.3) s = 1.3; // далеко — бігом
+        this.lastPathInfo = path == null ? "шлях не знайдено"
+                : "шлях " + path.getNodeCount() + " вузлів" + (path.canReach() ? "" : ", неповний");
         if (path != null) {
-            this.cat.getNavigation().moveTo(path, s);
+            boolean ok = this.cat.getNavigation().moveTo(path, s);
+            if (!ok) this.lastPathInfo += ", не прийнято";
         }
         this.lastGoal = goal;
         double dist = this.cat.position().distanceTo(goal);

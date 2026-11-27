@@ -27,6 +27,8 @@
 |---|---|
 | `/retuzik expression <вираз>` | показати емоцію: `neutral cute happy calm curious scared angry sad tired surprised annoyed sleeping`, або `auto` |
 | `/retuzik anim <дія>` | `swing dig eat` |
+| `/retuzik goto <x y z>` | піти в точку (перевірка навігації) |
+| `/retuzik come` | підійти до тебе |
 | `/retuzik info` | стан найближчого Ретузіка |
 
 ## Для розробки

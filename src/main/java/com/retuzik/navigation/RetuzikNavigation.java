@@ -7,8 +7,6 @@ import net.minecraft.world.level.pathfinder.PathFinder;
 
 /** Навігація Ретузіка: ванільний A* + наш оцінювач вузлів; відкриває двері й плаває. */
 public class RetuzikNavigation extends GroundPathNavigation {
-    /** Лише для діагностики в автотестах: створювати ванільний оцінювач замість нашого. */
-    public static boolean debugUseVanillaEvaluator = false;
 
     public RetuzikNavigation(Mob mob, Level level) {
         super(mob, level);
@@ -21,8 +19,7 @@ public class RetuzikNavigation extends GroundPathNavigation {
 
     @Override
     protected PathFinder createPathFinder(int maxVisitedNodes) {
-        this.nodeEvaluator = debugUseVanillaEvaluator
-                ? new net.minecraft.world.level.pathfinder.WalkNodeEvaluator() : new RetuzikNodeEvaluator();
+        this.nodeEvaluator = new RetuzikNodeEvaluator();
         this.nodeEvaluator.setCanPassDoors(true);
         this.nodeEvaluator.setCanOpenDoors(true);
         this.nodeEvaluator.setCanFloat(true);

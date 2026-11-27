@@ -27,6 +27,15 @@ public final class NavigationGameTests {
 
     private static final int TIMEOUT = 700;
 
+    /**
+     * У тестовому світі шаблон стоїть на 1 блок вище за координати помічника GameTest:
+     * підлога арени — це y=1 помічника. Тож рахуємо від підлоги: at(x, 0, z) — сама підлога,
+     * at(x, 1, z) — перший шар повітря над нею.
+     */
+    private static BlockPos at(int x, int y, int z) {
+        return new BlockPos(x, y + 1, z);
+    }
+
     private static RetuzikEntity spawnAndSend(GameTestHelper h, BlockPos from, BlockPos to) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), from);
         cat.commandMoveTo(h.absolutePos(to));
@@ -64,23 +73,23 @@ public final class NavigationGameTests {
     @GameTest(template = "arena16", timeoutTicks = 760)
     public static void opensDoor(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
-            for (int y = 1; y <= 3; y++) h.setBlock(new BlockPos(x, y, 8), Blocks.STONE_BRICKS);
+            for (int y = 1; y <= 3; y++) h.setBlock(at(x, y, 8), Blocks.STONE_BRICKS);
         }
         BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
-        h.setBlock(new BlockPos(8, 1, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-        h.setBlock(new BlockPos(8, 2, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        BlockPos to = new BlockPos(8, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to, TIMEOUT);
+        h.setBlock(at(8, 1, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        h.setBlock(at(8, 2, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        BlockPos to = at(8, 1, 13);
+        arriveSafely(h, spawnAndSend(h, at(8, 1, 3), to), to, TIMEOUT);
     }
 
     /** Смуга лави майже через усю арену: обійти з краю, не ступивши в неї. */
     @GameTest(template = "arena16", timeoutTicks = 760)
     public static void avoidsLava(GameTestHelper h) {
         for (int x = 0; x <= 11; x++) {
-            for (int z = 7; z <= 8; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.LAVA);
+            for (int z = 7; z <= 8; z++) h.setBlock(at(x, 0, z), Blocks.LAVA);
         }
-        BlockPos to = new BlockPos(4, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(4, 1, 2), to), to, TIMEOUT);
+        BlockPos to = at(4, 1, 13);
+        arriveSafely(h, spawnAndSend(h, at(4, 1, 2), to), to, TIMEOUT);
     }
 
     /** Канал з водою через усю арену: перейти вбрід/перепливти. */
@@ -88,12 +97,12 @@ public final class NavigationGameTests {
     public static void crossesWater(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int z = 6; z <= 9; z++) {
-                h.setBlock(new BlockPos(x, 0, z), Blocks.WATER);
-                h.setBlock(new BlockPos(x, 1, z), Blocks.WATER);
+                h.setBlock(at(x, 0, z), Blocks.WATER);
+                h.setBlock(at(x, 1, z), Blocks.WATER);
             }
         }
-        BlockPos to = new BlockPos(8, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 2), to), to, TIMEOUT);
+        BlockPos to = at(8, 1, 13);
+        arriveSafely(h, spawnAndSend(h, at(8, 1, 2), to), to, TIMEOUT);
     }
 
     /** Платформа заввишки 4 блоки, на неї веде лише драбина. */
@@ -101,86 +110,26 @@ public final class NavigationGameTests {
     public static void climbsLadder(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int z = 9; z < 16; z++) {
-                for (int y = 1; y <= 4; y++) h.setBlock(new BlockPos(x, y, z), Blocks.STONE_BRICKS);
+                for (int y = 1; y <= 4; y++) h.setBlock(at(x, y, z), Blocks.STONE_BRICKS);
             }
         }
         BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-        for (int y = 1; y <= 4; y++) h.setBlock(new BlockPos(8, y, 8), ladder);
-        BlockPos to = new BlockPos(8, 5, 12);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to, TIMEOUT);
+        for (int y = 1; y <= 4; y++) h.setBlock(at(8, y, 8), ladder);
+        BlockPos to = at(8, 5, 12);
+        arriveSafely(h, spawnAndSend(h, at(8, 1, 3), to), to, TIMEOUT);
     }
 
     /** Обхід звивистої стіни (простий лабіринт). */
     @GameTest(template = "arena16", timeoutTicks = 760)
     public static void walksAroundWalls(GameTestHelper h) {
         for (int x = 0; x <= 12; x++) {
-            for (int y = 1; y <= 2; y++) h.setBlock(new BlockPos(x, y, 5), Blocks.STONE_BRICKS);
+            for (int y = 1; y <= 2; y++) h.setBlock(at(x, y, 5), Blocks.STONE_BRICKS);
         }
         for (int x = 3; x <= 15; x++) {
-            for (int y = 1; y <= 2; y++) h.setBlock(new BlockPos(x, y, 10), Blocks.STONE_BRICKS);
+            for (int y = 1; y <= 2; y++) h.setBlock(at(x, y, 10), Blocks.STONE_BRICKS);
         }
-        BlockPos to = new BlockPos(8, 1, 14);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 1), to), to, TIMEOUT);
-    }
-
-    /** Діагностика: чи ходить звичайна свиня на цій арені (ванільна навігація). */
-    @GameTest(template = "arena16", timeoutTicks = 400)
-    public static void diagVanillaPigWalks(GameTestHelper h) {
-        net.minecraft.world.entity.animal.Pig pig = h.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(8, 1, 2));
-        BlockPos to = new BlockPos(8, 1, 13);
-        h.runAfterDelay(5, () -> {
-            net.minecraft.world.level.pathfinder.Path p = pig.getNavigation().createPath(h.absolutePos(to), 1);
-            RetuzikMod.LOGGER.info("[Retuzik test] свиня: шлях {} вузлів, досяжний={}", p == null ? -1 : p.getNodeCount(), p != null && p.canReach());
-            pig.getNavigation().moveTo(p, 1.0);
-        });
-        h.runAfterDelay(380, () -> {
-            RetuzikMod.LOGGER.info("[Retuzik test] свиня дійшла? відстань {}", pig.position().distanceTo(h.absoluteVec(to.getCenter())));
-            h.succeed();
-        });
-    }
-
-    /** Діагностика: що бачить оцінювач вузлів навколо Ретузіка. */
-    @GameTest(template = "arena16", timeoutTicks = 200)
-    public static void diagNeighbors(GameTestHelper h) {
-        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), new BlockPos(8, 1, 2));
-        h.runAfterDelay(40, () -> {
-            BlockPos p = cat.blockPosition();
-            var lvl = h.getLevel();
-            RetuzikMod.LOGGER.info("[Retuzik test] diag: pos={} onGround={} below={} here={} bb={}",
-                    p, cat.onGround(), lvl.getBlockState(p.below()), lvl.getBlockState(p), cat.getBoundingBox());
-            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                BlockPos q = p.relative(d);
-                RetuzikMod.LOGGER.info("[Retuzik test] diag: {} -> {} type={} malus={}", d, q,
-                        net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeStatic(cat, q),
-                        cat.getPathfindingMalus(net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeStatic(cat, q)));
-            }
-            var region = new net.minecraft.world.level.PathNavigationRegion(lvl, p.offset(-10, -10, -10), p.offset(10, 10, 10));
-            var ev = new net.minecraft.world.level.pathfinder.WalkNodeEvaluator();
-            ev.prepare(region, cat);
-            var ctxR = new net.minecraft.world.level.pathfinder.PathfindingContext(region, cat);
-            var ctxL = new net.minecraft.world.level.pathfinder.PathfindingContext(lvl, cat);
-            for (int dy = -1; dy <= 2; dy++) {
-                BlockPos q = p.offset(0, dy, 0);
-                RetuzikMod.LOGGER.info("[Retuzik test] diag y{}: level={} region={} typeR={} typeL={} rawR={} rawL={} mobTypeR={}",
-                        dy, lvl.getBlockState(q), region.getBlockState(q),
-                        ev.getPathType(ctxR, q.getX(), q.getY(), q.getZ()), ev.getPathType(ctxL, q.getX(), q.getY(), q.getZ()),
-                        ctxR.getPathTypeFromState(q.getX(), q.getY(), q.getZ()), ctxL.getPathTypeFromState(q.getX(), q.getY(), q.getZ()),
-                        ev.getPathTypeOfMob(ctxR, q.getX(), q.getY(), q.getZ(), cat));
-            }
-            var start = ev.getStart();
-            var out = new net.minecraft.world.level.pathfinder.Node[32];
-            int n = start == null ? -1 : ev.getNeighbors(out, start);
-            RetuzikMod.LOGGER.info("[Retuzik test] diag: start={} type={} malus={} neighbors={}",
-                    start, start == null ? null : start.type, start == null ? 0 : start.costMalus, n);
-            for (int i = 0; i < n; i++) {
-                RetuzikMod.LOGGER.info("[Retuzik test] diag:   nb {} type={} malus={}", out[i], out[i].type, out[i].costMalus);
-            }
-            ev.done();
-            var path = cat.getNavigation().createPath(h.absolutePos(new BlockPos(8, 1, 13)), 1);
-            RetuzikMod.LOGGER.info("[Retuzik test] diag: createPath -> {} nodes={} reach={} target={}",
-                    path, path == null ? -1 : path.getNodeCount(), path != null && path.canReach(), path == null ? null : path.getTarget());
-            h.succeed();
-        });
+        BlockPos to = at(8, 1, 14);
+        arriveSafely(h, spawnAndSend(h, at(8, 1, 1), to), to, TIMEOUT);
     }
 
     /** Памʼять складних місць зберігається й завантажується. */

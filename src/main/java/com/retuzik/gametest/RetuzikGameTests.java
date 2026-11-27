@@ -22,7 +22,7 @@ public final class RetuzikGameTests {
 
     @GameTest(template = "floor5", timeoutTicks = 200)
     public static void livesAndSaves(GameTestHelper h) {
-        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 1, 2);
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         h.runAfterDelay(100, () -> {
             h.assertTrue(cat.isAlive(), "Ретузік мав прожити 100 тіків");
             cat.setExpressionOverride(Expression.CURIOUS);
@@ -39,7 +39,7 @@ public final class RetuzikGameTests {
 
     @GameTest(template = "floor5", timeoutTicks = 100)
     public static void swingDoesNotCrash(GameTestHelper h) {
-        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 1, 2);
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         h.runAfterDelay(10, () -> {
             cat.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             for (String a : RetuzikEntity.ACTIONS) cat.triggerAction(a);
@@ -52,7 +52,7 @@ public final class RetuzikGameTests {
 
     @GameTest(template = "floor5", timeoutTicks = 100)
     public static void scaredWhenHurt(GameTestHelper h) {
-        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 1, 2);
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         h.runAfterDelay(20, () -> cat.hurt(h.getLevel().damageSources().generic(), 1.0f));
         h.runAfterDelay(25, () -> {
             h.assertTrue(cat.getExpression() == Expression.SCARED, "Після удару мав злякатися");

@@ -1,0 +1,267 @@
+package com.retuzik.client.render;
+
+import com.retuzik.entity.BodyPose;
+import com.retuzik.entity.Expression;
+import com.retuzik.entity.FaceState;
+import com.retuzik.entity.RetuzikEntity;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animation.AnimationProcessor;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.model.data.EntityModelData;
+
+/**
+ * Процедурна міміка: форма очей, зіниці, моргання, погляд, вуха, нахил голови, хвіст, рот.
+ * Викликається щокадру з {@link RetuzikModel#setCustomAnimations}. Усі значення плавно
+ * наближаються до цілей виразу, тому переходи між емоціями мʼякі.
+ *
+ * Математика очей повторює eye_bones() у tools/model/retuzik_model.py.
+ */
+public final class FaceAnimator {
+    // геометрія очей (ті самі числа, що в генераторі моделі)
+    private static final float EYE_INNER = 0.9f, EYE_OUTER = 5.0f;
+    private static final float EYE_W = EYE_OUTER - EYE_INNER;
+    private static final float EYE_H = 3.5f;
+    private static final int N = Expression.EYE_ROWS;
+    private static final String[] SIDES = {"l", "r"};
+    private static final int[] SGN = {1, -1};
+
+    private final RandomSource random = RandomSource.create();
+
+    public void apply(RetuzikEntity cat, AnimationProcessor<RetuzikEntity> bones, @Nullable EntityModelData data,
+                      float partialTick) {
+        FaceState f = cat.face;
+        double now = (cat.tickCount + partialTick) / 20.0;
+        if (!f.initialized) {
+            f.initialized = true;
+            f.lastTime = now;
+            f.nextBlinkAt = now + 1 + random.nextFloat() * 3;
+            f.nextSaccadeAt = now + 1;
+            f.nextEarTwitchAt = now + 3 + random.nextFloat() * 5;
+            snapTo(f, cat.getExpression());
+        }
+        float dt = (float) Mth.clamp(now - f.lastTime, 0, 0.25);
+        f.lastTime = now;
+
+        BodyPose pose = cat.getBodyPose();
+        Expression expr = cat.getExpression();
+        smoothTowards(f, expr, dt);
+
+        // ---- службова кістка: анімації можуть примружити очі / відкрити рот / змінити зіниці
+        float ctrlClose = 0, ctrlMouth = 0, ctrlPupil = 0;
+        GeoBone ctrl = bones.getBone("ctrl_face");
+        if (ctrl != null) {
+            ctrlClose = Mth.clamp(ctrl.getPosX(), 0, 1);
+            ctrlMouth = Mth.clamp(ctrl.getPosY(), 0, 1);
+            ctrlPupil = Mth.clamp(ctrl.getPosZ(), -1, 1);
+        }
+
+        // ---- моргання (не коли спить)
+        float blink = 0;
+        if (expr != Expression.SLEEPING) {
+            if (now >= f.nextBlinkAt) {
+                f.blinkStart = now;
+                boolean slow = (expr == Expression.CALM || expr == Expression.CUTE) && random.nextInt(3) == 0;
+                f.blinkDuration = slow ? 0.9f : 0.16f;
+                f.doubleBlinkPending = !slow && random.nextInt(5) == 0;
+                f.nextBlinkAt = now + 2.0 + random.nextFloat() * 4.5;
+            }
+            double ph = (now - f.blinkStart) / f.blinkDuration;
+            if (ph >= 0 && ph <= 1) {
+                blink = Mth.sin((float) (ph * Math.PI));
+            } else if (ph > 1 && f.doubleBlinkPending) {
+                f.doubleBlinkPending = false;
+                f.blinkStart = now + 0.08;
+            }
+        }
+        blink = Math.max(blink, ctrlClose);
+
+        // ---- погляд: зіниці трохи випереджають голову + дрібні саккади
+        float yaw = data != null ? data.netHeadYaw() : 0;
+        float pitch = data != null ? data.headPitch() : 0;
+        if (now >= f.nextSaccadeAt) {
+            f.nextSaccadeAt = now + 1.2 + random.nextFloat() * 2.8;
+            f.saccadeX = (random.nextFloat() - 0.5f) * 0.10f;
+            f.saccadeY = (random.nextFloat() - 0.5f) * 0.06f;
+        }
+        float gxTarget = Mth.clamp(yaw / 70f, -1, 1) * 0.12f + f.saccadeX;
+        float gyTarget = -Mth.clamp(pitch / 45f, -1, 1) * 0.10f + f.saccadeY;
+        float ga = 1 - (float) Math.exp(-dt * 18);
+        f.gazeX += (gxTarget - f.gazeX) * ga;
+        f.gazeY += (gyTarget - f.gazeY) * ga;
+
+        // ---- очі
+        float pupilMul = 1 + 0.5f * ctrlPupil;
+        for (int i = 0; i < 2; i++) {
+            applyEye(bones, f, SIDES[i], SGN[i], blink, pupilMul);
+        }
+
+        // ---- вуха (+ випадкове посмикування)
+        float twitch = 0;
+        if (now >= f.nextEarTwitchAt) {
+            f.earTwitchStart = now;
+            f.earTwitchSide = random.nextInt(2);
+            f.nextEarTwitchAt = now + 3 + random.nextFloat() * 7;
+        }
+        double tph = (now - f.earTwitchStart) / 0.28;
+        if (tph >= 0 && tph <= 1) twitch = Mth.sin((float) (tph * Math.PI)) * 22f;
+        for (int i = 0; i < 2; i++) {
+            GeoBone ear = bones.getBone("ear_" + SIDES[i]);
+            if (ear == null) continue;
+            float pitchDeg = f.earPitch - (f.earTwitchSide == i ? twitch : 0);
+            ear.setRotX(ear.getRotX() - pitchDeg * Mth.DEG_TO_RAD);
+            ear.setRotZ(ear.getRotZ() + SGN[i] * f.earSpread * Mth.DEG_TO_RAD);
+        }
+
+        // ---- голова: стежить за ціллю погляду (крім сну) + нахил від емоції
+        GeoBone head = bones.getBone("head");
+        if (head != null) {
+            if (pose != BodyPose.SLEEP) {
+                head.setRotX(head.getRotX() + pitch * Mth.DEG_TO_RAD);
+                head.setRotY(head.getRotY() + yaw * Mth.DEG_TO_RAD);
+            }
+            head.setRotZ(head.getRotZ() + f.headTilt * Mth.DEG_TO_RAD);
+        }
+
+        // ---- хвіст: настрій + легке «мисляче» похитування кінчиком
+        GeoBone tail1 = bones.getBone("tail1");
+        if (tail1 != null) {
+            tail1.setRotX(tail1.getRotX() + f.tailDrop * Mth.DEG_TO_RAD);
+            if (expr == Expression.ANGRY || expr == Expression.ANNOYED) {
+                tail1.setRotY(tail1.getRotY() + Mth.sin((float) now * 9f) * 0.30f);
+            }
+        }
+        GeoBone tail3 = bones.getBone("tail3");
+        if (tail3 != null) {
+            tail3.setRotY(tail3.getRotY() + Mth.sin((float) now * 1.7f) * 0.12f);
+        }
+
+        // ---- рот
+        GeoBone mouth = bones.getBone("mouth");
+        if (mouth != null) {
+            float m = Math.max(f.mouth, ctrlMouth);
+            mouth.setHidden(m < 0.02f);
+            mouth.setScaleY(Math.max(0.001f, m));
+        }
+    }
+
+    private static void applyEye(AnimationProcessor<RetuzikEntity> bones, FaceState f, String side, int sgn,
+                                 float blink, float pupilMul) {
+        float vt = Math.min(f.vt, 1f - blink * (1f - 1f / N));
+        float vb = Math.min(f.vb, vt - 0.5f / N);
+        float lo0 = Mth.lerp(blink, f.lo[0], Math.max(f.lo[0], 0.12f));
+        float hi0 = Mth.lerp(blink, f.hi[0], Math.min(f.hi[0], 0.88f));
+        // зіниці зсуваються в один бік світу: для правого ока «назовні» — це інший напрям
+        float cx = f.pupilX + sgn * f.gazeX;
+        float cy = f.pupilY + f.gazeY;
+        float pw = f.pupilW * pupilMul;
+        float ph = f.pupilH * pupilMul;
+
+        for (int r = 0; r < N; r++) {
+            float lo = r == 0 ? lo0 : f.lo[r];
+            float hi = r == 0 ? hi0 : f.hi[r];
+            float bot = Math.max(vb, (float) r / N);
+            float top = Math.min(vt, (float) (r + 1) / N);
+            float frac = (top - bot) * N;
+            float w = hi - lo;
+            GeoBone row = bones.getBone("eyerow_" + side + r);
+            GeoBone pup = bones.getBone("pupilrow_" + side + r);
+            if (row == null || pup == null) continue;
+            if (frac < 0.02f || w < 0.01f) {
+                row.setHidden(true);
+                pup.setHidden(true);
+                continue;
+            }
+            float rowCenter = (r + 0.5f) / N;
+            row.setHidden(false);
+            row.setScaleX(w);
+            row.setScaleY(frac);
+            row.setPosX(sgn * ((lo + hi) / 2 - 0.5f) * EYE_W);
+            row.setPosY(((bot + top) / 2 - rowCenter) * EYE_H);
+
+            float u0 = Math.max(lo, cx - pw / 2), u1 = Math.min(hi, cx + pw / 2);
+            float v0 = Math.max(bot, cy - ph / 2), v1 = Math.min(top, cy + ph / 2);
+            if (u1 - u0 < 0.01f || v1 - v0 < 0.005f) {
+                pup.setHidden(true);
+            } else {
+                pup.setHidden(false);
+                pup.setScaleX(u1 - u0);
+                pup.setScaleY((v1 - v0) * N);
+                pup.setPosX(sgn * ((u0 + u1) / 2 - 0.5f) * EYE_W);
+                pup.setPosY(((v0 + v1) / 2 - rowCenter) * EYE_H);
+            }
+        }
+
+        shine(bones, "shine_big_" + side, f, sgn, cx + pw * 0.22f, cy + ph * 0.22f, 1.0f, pw, vb, vt, lo0, hi0);
+        shine(bones, "shine_small_" + side, f, sgn, cx - pw * 0.25f, cy - ph * 0.25f, 0.8f, pw, vb, vt, lo0, hi0);
+
+        GeoBone eye = bones.getBone("eye_" + side);
+        if (eye != null) {
+            eye.setScaleX(f.eyeScale);
+            eye.setScaleY(f.eyeScale);
+        }
+    }
+
+    private static void shine(AnimationProcessor<RetuzikEntity> bones, String name, FaceState f, int sgn,
+                              float u, float v, float k, float pw, float vb, float vt, float lo0, float hi0) {
+        GeoBone b = bones.getBone(name);
+        if (b == null) return;
+        float sc = f.shine * k * Math.min(1f, pw / 0.5f);
+        int r = Mth.clamp((int) (v * N), 0, N - 1);
+        float lo = r == 0 ? lo0 : f.lo[r];
+        float hi = r == 0 ? hi0 : f.hi[r];
+        boolean visible = v >= vb && v <= vt && u >= lo && u <= hi;
+        if (sc < 0.05f || !visible) {
+            b.setHidden(true);
+            return;
+        }
+        b.setHidden(false);
+        b.setScaleX(sc);
+        b.setScaleY(sc);
+        b.setPosX(sgn * (u - 0.5f) * EYE_W);
+        b.setPosY((v - 0.5f) * EYE_H);
+    }
+
+    private static void smoothTowards(FaceState f, Expression e, float dt) {
+        float a = 1 - (float) Math.exp(-dt * 9);      // форма ока
+        float b = 1 - (float) Math.exp(-dt * 5);      // вуха/хвіст/голова повільніше
+        Expression.Eye t = e.eye;
+        for (int r = 0; r < N; r++) {
+            f.lo[r] += (t.lo[r] - f.lo[r]) * a;
+            f.hi[r] += (t.hi[r] - f.hi[r]) * a;
+        }
+        f.vb += (t.vb - f.vb) * a;
+        f.vt += (t.vt - f.vt) * a;
+        f.pupilX += (t.pupilX - f.pupilX) * a;
+        f.pupilY += (t.pupilY - f.pupilY) * a;
+        f.pupilW += (t.pupilW - f.pupilW) * a;
+        f.pupilH += (t.pupilH - f.pupilH) * a;
+        f.shine += (t.shine - f.shine) * a;
+        f.eyeScale += (t.eyeScale - f.eyeScale) * a;
+        f.earPitch += (e.earPitch - f.earPitch) * b;
+        f.earSpread += (e.earSpread - f.earSpread) * b;
+        f.headTilt += (e.headTilt - f.headTilt) * b;
+        f.tailDrop += (e.tailDrop - f.tailDrop) * b;
+        f.mouth += (e.mouth - f.mouth) * a;
+    }
+
+    private static void snapTo(FaceState f, Expression e) {
+        Expression.Eye t = e.eye;
+        System.arraycopy(t.lo, 0, f.lo, 0, N);
+        System.arraycopy(t.hi, 0, f.hi, 0, N);
+        f.vb = t.vb;
+        f.vt = t.vt;
+        f.pupilX = t.pupilX;
+        f.pupilY = t.pupilY;
+        f.pupilW = t.pupilW;
+        f.pupilH = t.pupilH;
+        f.shine = t.shine;
+        f.eyeScale = t.eyeScale;
+        f.earPitch = e.earPitch;
+        f.earSpread = e.earSpread;
+        f.headTilt = e.headTilt;
+        f.tailDrop = e.tailDrop;
+        f.mouth = e.mouth;
+    }
+}

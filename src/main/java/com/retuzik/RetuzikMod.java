@@ -1,0 +1,38 @@
+package com.retuzik;
+
+import com.mojang.logging.LogUtils;
+import com.retuzik.command.RetuzikCommands;
+import com.retuzik.registry.ModEntities;
+import com.retuzik.registry.ModItems;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import org.slf4j.Logger;
+
+/**
+ * Точка входу мода «Ретузік».
+ * Тут лише реєстрація: уся логіка живе в окремих пакетах (entity, client, command, ...).
+ */
+@Mod(RetuzikMod.MOD_ID)
+public final class RetuzikMod {
+    public static final String MOD_ID = "retuzik";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public RetuzikMod(IEventBus modBus, ModContainer container) {
+        ModEntities.ENTITIES.register(modBus);
+        ModItems.ITEMS.register(modBus);
+
+        modBus.addListener(ModEntities::onAttributes);
+        modBus.addListener(ModItems::onCreativeTabs);
+
+        NeoForge.EVENT_BUS.addListener(RetuzikCommands::register);
+
+        LOGGER.info("Ретузік завантажується");
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+}

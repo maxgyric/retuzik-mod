@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Друкує лише сигнатури потрібних методів (не код), щоб звіряти API 1.21.1.
 set -e
-JAR=$(find build -name "*sources*.jar" | grep -i -v geckolib | head -1)
+ls build/moddev/artifacts; JAR=$(find build/moddev/artifacts -name "*-sources.jar" | head -1)
 echo "sources jar: $JAR"
 mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$OLDPWD/$JAR"
 sig() { f=$(find . -path "*$1.java" | head -1); echo "===== $1"; grep -nE "^\s*(public|protected)[^=;]*(\(|\{)|^\s*(public|protected) [^(]*;" "$f" | grep -vE "^\s*[0-9]+:\s*(public|protected) (static )?final [A-Z_ ]+=" | cut -c1-170 | head -${2:-80}; }

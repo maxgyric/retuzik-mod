@@ -53,7 +53,7 @@ public class RestPoseGoal extends Goal {
     }
 
     @Override
-    public boolean canContinueUse() {
+    public boolean canContinueToUse() {
         return this.ticksLeft > 0 && this.cat.getBodyPose() == this.pose && !this.cat.isInWater();
     }
 

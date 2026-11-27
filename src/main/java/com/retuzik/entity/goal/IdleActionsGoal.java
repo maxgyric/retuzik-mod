@@ -48,7 +48,7 @@ public class IdleActionsGoal extends Goal {
     }
 
     @Override
-    public boolean canContinueUse() {
+    public boolean canContinueToUse() {
         return false;
     }
 }

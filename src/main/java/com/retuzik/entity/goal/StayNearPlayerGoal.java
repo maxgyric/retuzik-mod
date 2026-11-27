@@ -38,7 +38,7 @@ public class StayNearPlayerGoal extends Goal {
     }
 
     @Override
-    public boolean canContinueUse() {
+    public boolean canContinueToUse() {
         return this.target != null && this.target.isAlive() && !this.target.isSpectator()
                 && this.cat.distanceToSqr(this.target) > this.stopDistSq;
     }

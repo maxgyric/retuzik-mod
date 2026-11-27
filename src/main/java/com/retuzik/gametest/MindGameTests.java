@@ -33,7 +33,7 @@ public final class MindGameTests {
     }
 
     /** Щотіку перевіряє умову; успіх — коли виконалась, провал — коли скінчився час. */
-    private static void within(GameTestHelper h, int maxTicks, BooleanSupplier ok, Supplier<String> why) {
+    private static void within(GameTestHelper h, String name, int maxTicks, BooleanSupplier ok, Supplier<String> why) {
         boolean[] done = {false};
         for (int t = 1; t <= maxTicks; t++) {
             final int tick = t;
@@ -41,7 +41,7 @@ public final class MindGameTests {
                 if (done[0]) return;
                 if (ok.getAsBoolean()) {
                     done[0] = true;
-                    RetuzikMod.LOGGER.info("[Retuzik test] {}: ок за {} тіків", h.getTestInfo().getTestName(), tick);
+                    RetuzikMod.LOGGER.info("[Retuzik test] {}: ок за {} тіків", name, tick);
                     h.succeed();
                 } else if (tick == maxTicks) {
                     done[0] = true;
@@ -60,7 +60,7 @@ public final class MindGameTests {
         beef.setPos(p.x, p.y, p.z);
         beef.setDeltaMovement(Vec3.ZERO);
         h.getLevel().addFreshEntity(beef);
-        within(h, 440, () -> !beef.isAlive() && cat.mind().needs.hunger < 0.6f,
+        within(h, "eatsFoodFromGround", 440, () -> !beef.isAlive() && cat.mind().needs.hunger < 0.6f,
                 () -> String.format("Не поїв: голод %.2f, заняття %s, їжа жива=%s", cat.mind().needs.hunger,
                         cat.brain().currentLabel(), beef.isAlive()));
     }
@@ -74,7 +74,7 @@ public final class MindGameTests {
         creeper.setNoAi(true);
         creeper.setPersistenceRequired();
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), at(8, 1, 5));
-        within(h, 280, () -> cat.distanceTo(creeper) > 8.5,
+        within(h, "fleesFromCreeper", 280, () -> cat.distanceTo(creeper) > 8.5,
                 () -> String.format("Не втік: відстань %.1f, заняття %s, загроза %.2f, страх %.2f",
                         cat.distanceTo(creeper), cat.brain().currentLabel(), cat.brain().perception.threat,
                         cat.mind().emotions.get(Emotion.FEAR)));
@@ -84,7 +84,7 @@ public final class MindGameTests {
     public static void dozesWhenExhausted(GameTestHelper h) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         cat.mind().needs.fatigue = 0.95f;
-        within(h, 100, () -> "rest".equals(cat.brain().currentId()) && cat.getExpression() == Expression.SLEEPING,
+        within(h, "dozesWhenExhausted", 100, () -> "rest".equals(cat.brain().currentId()) && cat.getExpression() == Expression.SLEEPING,
                 () -> "Не задрімав: заняття " + cat.brain().currentLabel() + ", вираз " + cat.getExpression().key());
     }
 

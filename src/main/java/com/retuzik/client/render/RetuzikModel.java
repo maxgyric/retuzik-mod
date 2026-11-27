@@ -23,7 +23,8 @@ public class RetuzikModel extends DefaultedEntityGeoModel<RetuzikEntity> {
     @Override
     public void setCustomAnimations(RetuzikEntity animatable, long instanceId, AnimationState<RetuzikEntity> state) {
         EntityModelData data = state.getData(DataTickets.ENTITY_MODEL_DATA);
-        this.face.apply(animatable, this.getAnimationProcessor(), data, state.getPartialTick());
+        this.face.apply(animatable, this.getAnimationProcessor(), data, state.getPartialTick(),
+                state.getLimbSwing(), state.getLimbSwingAmount());
         // Важливо: GeckoLib не повертає кістку в початкове положення, якщо вона позначена як
         // «змінена». Наші процедурні зміни ставлять цю позначку, і без скидання вони б
         // накопичувалися щокадру (голова/вуха крутилися б). Скидаємо позначки — наступного

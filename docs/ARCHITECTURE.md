@@ -17,8 +17,8 @@
 com.retuzik
 ├── RetuzikMod              точка входу, реєстрація
 ├── registry/               ModEntities, ModItems
-├── entity/                 RetuzikEntity, BodyPose, Expression, FaceState
-│   └── goal/               ТИМЧАСОВІ цілі етапу 2 (буде замінено «мозком»)
+├── entity/                 RetuzikEntity, Expression, FaceState
+│   └── goal/               ТИМЧАСОВА ціль «триматися поруч» (буде замінено «мозком»)
 ├── command/                /retuzik … — налагодження
 └── client/                 тільки клієнт
     └── render/             RetuzikRenderer, RetuzikModel, FaceAnimator
@@ -52,6 +52,7 @@ com.retuzik
 
 ### Контролери GeckoLib
 
-- `pose` — idle / walk / run / sit / lie / sleep / swim / jump / fall (вибір за станом сутності, швидкість кроку = реальна швидкість).
-- `action` — одноразові дії, запускаються з сервера `triggerAnim("action", name)`.
-- Процедурно поверх: голова слідкує за поглядом, вуха, хвіст, очі, рот.
+- `base` — idle (повільне похитування хвоста).
+- `action` — одноразові дії як у гравця (swing, dig, eat), запускаються з сервера `triggerAnim("action", name)`.
+- Процедурно поверх (FaceAnimator): ходьба/біг і спокій рук — формули ванільної моделі гравця
+  (limbSwing/limbSwingAmount), голова слідкує за поглядом, вуха, хвіст, очі, рот.

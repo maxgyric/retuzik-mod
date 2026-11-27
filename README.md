@@ -26,8 +26,7 @@
 | Команда | Що робить |
 |---|---|
 | `/retuzik expression <вираз>` | показати емоцію: `neutral cute happy calm curious scared angry sad tired surprised annoyed sleeping`, або `auto` |
-| `/retuzik pose <поза>` | `stand sit lie sleep` |
-| `/retuzik anim <дія>` | `yawn stretch startle happy_hop shake sniff paw_swipe eat meow nuzzle hurt look_around dig wave` |
+| `/retuzik anim <дія>` | `swing dig eat` |
 | `/retuzik info` | стан найближчого Ретузіка |
 
 ## Для розробки

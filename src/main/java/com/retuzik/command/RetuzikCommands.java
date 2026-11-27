@@ -3,7 +3,6 @@ package com.retuzik.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.retuzik.entity.BodyPose;
 import com.retuzik.entity.Expression;
 import com.retuzik.entity.RetuzikEntity;
 import com.retuzik.registry.ModEntities;
@@ -24,7 +23,6 @@ import java.util.Locale;
 /**
  * Команди для перевірки (потрібні «Чити: Увімкнено»). Діють на найближчого Ретузіка в радіусі 32 блоків.
  *   /retuzik expression <вираз|auto>  — показати емоцію на мордочці
- *   /retuzik pose <stand|sit|lie|sleep>
  *   /retuzik anim <дія>               — програти одноразову анімацію
  *   /retuzik info
  */
@@ -35,7 +33,6 @@ public final class RetuzikCommands {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         List<String> expressions = new java.util.ArrayList<>(Arrays.stream(Expression.values()).map(Expression::key).toList());
         expressions.add("auto");
-        List<String> poses = Arrays.stream(BodyPose.values()).map(p -> p.name().toLowerCase(Locale.ROOT)).toList();
 
         d.register(Commands.literal("retuzik")
                 .requires(src -> src.hasPermission(2))
@@ -43,10 +40,6 @@ public final class RetuzikCommands {
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(expressions, b))
                                 .executes(RetuzikCommands::expression)))
-                .then(Commands.literal("pose")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggest(poses, b))
-                                .executes(RetuzikCommands::pose)))
                 .then(Commands.literal("anim")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(RetuzikEntity.ACTIONS, b))
@@ -85,22 +78,6 @@ public final class RetuzikCommands {
         return 1;
     }
 
-    private static int pose(CommandContext<CommandSourceStack> c) {
-        RetuzikEntity cat = nearest(c.getSource());
-        if (cat == null) return fail(c.getSource());
-        String name = StringArgumentType.getString(c, "name").toUpperCase(Locale.ROOT);
-        BodyPose p;
-        try {
-            p = BodyPose.valueOf(name);
-        } catch (IllegalArgumentException ex) {
-            c.getSource().sendFailure(Component.literal("Невідома поза: " + name));
-            return 0;
-        }
-        cat.requestPose(p);
-        c.getSource().sendSuccess(() -> Component.literal("Поза: " + p.name().toLowerCase(Locale.ROOT)), false);
-        return 1;
-    }
-
     private static int anim(CommandContext<CommandSourceStack> c) {
         RetuzikEntity cat = nearest(c.getSource());
         if (cat == null) return fail(c.getSource());
@@ -116,9 +93,8 @@ public final class RetuzikCommands {
     private static int info(CommandContext<CommandSourceStack> c) {
         RetuzikEntity cat = nearest(c.getSource());
         if (cat == null) return fail(c.getSource());
-        String text = String.format(Locale.ROOT, "Ретузік: здоровʼя %.1f/%.1f, поза %s, вираз %s%s",
-                cat.getHealth(), cat.getMaxHealth(),
-                cat.getBodyPose().name().toLowerCase(Locale.ROOT), cat.getExpression().key(),
+        String text = String.format(Locale.ROOT, "Ретузік: здоровʼя %.1f/%.1f, вираз %s%s",
+                cat.getHealth(), cat.getMaxHealth(), cat.getExpression().key(),
                 cat.getExpressionOverride() != null ? " (вручну)" : "");
         c.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;

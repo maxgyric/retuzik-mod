@@ -273,267 +273,45 @@ def hold(*bones_vals):
 
 
 def anim_defs():
+    """
+    Анімації як у звичайного гравця. Ходьба/біг і легке похитування рук у спокої робляться
+    процедурно в Java (формули ванільної моделі гравця), тому тут лише:
+      idle  — повільне похитування хвоста;
+      swing — удар рукою (як гравець бʼє/ставить блок);
+      dig   — безперервне копання/рубання (як гравець, що добуває блок);
+      eat   — їсть, тримаючи їжу біля рота.
+    """
     A = {}
 
-    # ---- idle: дихання, ледь помітне похитування рук і хвоста
     L = 4.0
     A["idle"] = dict(loop=True, length=L, bones=sample_loop(L, lambda t: {
-        "body": {"scale": [1 + 0.006 * S(PI2 * t / 2), 1 + 0.008 * S(PI2 * t / 2), 1 + 0.01 * S(PI2 * t / 2)]},
-        "arm_r": {"rotation": [1.5 * S(PI2 * t / L), 0, 2.5 + 1.5 * S(PI2 * t / L)]},
-        "arm_l": {"rotation": [-1.5 * S(PI2 * t / L), 0, -2.5 - 1.5 * S(PI2 * t / L)]},
         "tail1": {"rotation": [3 * S(PI2 * t / L), 10 * S(PI2 * t / L), 0]},
         "tail2": {"rotation": [0, 9 * S(PI2 * t / L - 0.9), 0]},
         "tail3": {"rotation": [4 * S(PI2 * t / L * 2), 12 * S(PI2 * t / L - 1.8), 0]},
     }, 16))
 
-    # ---- walk
-    L = 1.0
-    def walk(t):
-        p = PI2 * t / L
-        a = 30
-        return {
-            "leg_r": {"rotation": [-a * S(p), 0, 0]},
-            "leg_l": {"rotation": [a * S(p), 0, 0]},
-            "arm_r": {"rotation": [a * 0.8 * S(p), 0, 3]},
-            "arm_l": {"rotation": [-a * 0.8 * S(p), 0, -3]},
-            "body": {"position": [0, 0.3 * abs(S(p)), 0], "rotation": [0, 3 * S(p), 0]},
-            "head": {"rotation": [1.5 * S(2 * p), -3 * S(p), 0]},
-            "tail1": {"rotation": [0, 12 * S(p), 0]},
-            "tail2": {"rotation": [0, 10 * S(p - 0.8), 0]},
-            "tail3": {"rotation": [0, 10 * S(p - 1.6), 0]},
-        }
-    A["walk"] = dict(loop=True, length=L, bones=sample_loop(L, walk, 16))
-
-    # ---- run
-    L = 0.6
-    def run(t):
-        p = PI2 * t / L
-        a = 55
-        return {
-            "leg_r": {"rotation": [-a * S(p), 0, 0]},
-            "leg_l": {"rotation": [a * S(p), 0, 0]},
-            "arm_r": {"rotation": [a * 0.9 * S(p), 0, 6]},
-            "arm_l": {"rotation": [-a * 0.9 * S(p), 0, -6]},
-            "body": {"position": [0, 0.6 * abs(S(p)), 0], "rotation": [8, 4 * S(p), 0]},
-            "head": {"rotation": [-8, -4 * S(p), 0]},
-            "tail1": {"rotation": [-25, 8 * S(p), 0]},
-            "tail2": {"rotation": [-20, 6 * S(p - 1), 0]},
-            "tail3": {"rotation": [-15, 6 * S(p - 2), 0]},
-            "ear_l": {"rotation": [-15, 0, 6]},
-            "ear_r": {"rotation": [-15, 0, -6]},
-        }
-    A["run"] = dict(loop=True, length=L, bones=sample_loop(L, run, 16))
-
-    # ---- sit: сидить на землі, ноги вперед, руки на колінах
-    L = 3.0
-    def sit(t):
-        b = 0.008 * S(PI2 * t / 1.5)
-        return {
-            "root": {"position": [0, -10.5, 0]},
-            "body": {"scale": [1 + b, 1 + b, 1 + b]},
-            "leg_r": {"rotation": [-88, 9, 0]},
-            "leg_l": {"rotation": [-88, -9, 0]},
-            "arm_r": {"rotation": [-38, 10, 2]},
-            "arm_l": {"rotation": [-38, -10, -2]},
-            "tail1": {"rotation": [42, 30 + 4 * S(PI2 * t / L), 0]},
-            "tail2": {"rotation": [-30, 35, 0]},
-            "tail3": {"rotation": [-25, 30 + 6 * S(PI2 * t / L - 1), 0]},
-        }
-    A["sit"] = dict(loop=True, length=L, bones=sample_loop(L, sit, 12))
-
-    # ---- lie: лежить на животі, підпер голову руками, теліпає ногами
-    L = 3.2
-    def lie(t):
-        p = PI2 * t / L
-        return {
-            "root": {"rotation": [88, 0, 0], "position": [0, 2.2, 11]},
-            "head": {"rotation": [-72, 0, 0]},
-            "arm_r": {"rotation": [-150, 18, 0]},
-            "arm_l": {"rotation": [-150, -18, 0]},
-            "leg_r": {"rotation": [55 + 30 * S(p), 0, 0]},
-            "leg_l": {"rotation": [55 - 30 * S(p), 0, 0]},
-            "tail1": {"rotation": [-10, 15 * S(p / 2), 0]},
-            "tail2": {"rotation": [-20, 10 * S(p / 2 - 1), 0]},
-        }
-    A["lie"] = dict(loop=True, length=L, bones=sample_loop(L, lie, 16))
-
-    # ---- sleep: згорнувся калачиком на боці
-    L = 5.0
-    def sleep(t):
-        b = 0.015 * S(PI2 * t / 2.5)
-        return {
-            "root": {"rotation": [0, 0, 90], "position": [-12.5, 4.2, 0]},
-            "body": {"rotation": [14, 0, 0], "scale": [1 + b, 1 + b, 1 + 1.5 * b]},
-            "head": {"rotation": [22, 0, 0]},
-            "arm_r": {"rotation": [-70, 0, 10]},
-            "arm_l": {"rotation": [-60, 0, -6]},
-            "leg_r": {"rotation": [-75, 0, 0]},
-            "leg_l": {"rotation": [-65, 0, 0]},
-            "tail1": {"rotation": [0, 60, 0]},
-            "tail2": {"rotation": [-30, 60, 0]},
-            "tail3": {"rotation": [-20, 50 + 4 * S(PI2 * t / L), 0]},
-            "ear_l": {"rotation": [-10, 0, 12]},
-            "ear_r": {"rotation": [-10, 0, -12]},
-        }
-    A["sleep"] = dict(loop=True, length=L, bones=sample_loop(L, sleep, 16))
-
-    # ---- swim: «по-котячому», голова над водою
-    L = 0.7
-    def swim(t):
-        p = PI2 * t / L
-        return {
-            "body": {"rotation": [18, 0, 0]},
-            "head": {"rotation": [-22, 0, 0]},
-            "arm_r": {"rotation": [-80 + 30 * S(p), 0, 8]},
-            "arm_l": {"rotation": [-80 - 30 * S(p), 0, -8]},
-            "leg_r": {"rotation": [20 + 30 * S(p), 0, 0]},
-            "leg_l": {"rotation": [20 - 30 * S(p), 0, 0]},
-            "tail1": {"rotation": [-20, 12 * S(p), 0]},
-            "ear_l": {"rotation": [-10, 0, 12]},
-            "ear_r": {"rotation": [-10, 0, -12]},
-        }
-    A["swim"] = dict(loop=True, length=L, bones=sample_loop(L, swim, 12))
-
-    A["jump"] = dict(loop=True, length=1.0, bones=hold({
-        "arm_r": {"rotation": [-35, 0, 18]}, "arm_l": {"rotation": [-35, 0, -18]},
-        "leg_r": {"rotation": [-30, 0, 0]}, "leg_l": {"rotation": [20, 0, 0]},
-        "tail1": {"rotation": [-20, 0, 0]},
-    }))
-    A["fall"] = dict(loop=True, length=1.0, bones=hold({
-        "arm_r": {"rotation": [-15, 0, 40]}, "arm_l": {"rotation": [-15, 0, -40]},
-        "leg_r": {"rotation": [-12, 0, 6]}, "leg_l": {"rotation": [-6, 0, -6]},
-        "tail1": {"rotation": [-35, 0, 0]},
-        "ear_l": {"rotation": [-12, 0, 0]}, "ear_r": {"rotation": [-12, 0, 0]},
-        "ctrl_face": {"position": [0, 0.2, 0.4]},
-    }))
-
-    # ---------------- одноразові дії
-    A["yawn"] = dict(loop=False, length=2.4, bones={
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [-22, 0, 0]), (1.6, [-24, 0, 3]), (2.4, [0, 0, 0]))},
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.7, [-165, 0, -12]), (1.6, [-170, 0, -14]), (2.4, [0, 0, 0]))},
-        "arm_l": {"rotation": keys((0, [0, 0, 0]), (0.7, [-165, 0, 12]), (1.6, [-170, 0, 14]), (2.4, [0, 0, 0]))},
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.7, [-6, 0, 0]), (1.6, [-6, 0, 0]), (2.4, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.7, [-22, 0, 10]), (1.6, [-22, 0, 10]), (2.4, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.7, [-22, 0, -10]), (1.6, [-22, 0, -10]), (2.4, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.6, [1, 1, 0]), (1.6, [1, 1, 0]), (2.4, [0, 0, 0]))},
+    # удар: рука швидко злітає і падає вперед, корпус трохи провертається (≈6 тіків, як у гравця)
+    A["swing"] = dict(loop=False, length=0.3, bones={
+        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.09, [-110, -12, 6]), (0.2, [-35, 18, 0]), (0.3, [0, 0, 0]),
+                                   easing="easeoutquad")},
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.09, [0, -10, 0]), (0.2, [0, 9, 0]), (0.3, [0, 0, 0]))},
     })
-    A["stretch"] = dict(loop=False, length=2.4, bones={
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.8, [-10, 0, 0]), (1.6, [-10, 0, 0]), (2.4, [0, 0, 0]))},
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.8, [-120, 0, -45]), (1.6, [-125, 0, -50]), (2.4, [0, 0, 0]))},
-        "arm_l": {"rotation": keys((0, [0, 0, 0]), (0.8, [-120, 0, 45]), (1.6, [-125, 0, 50]), (2.4, [0, 0, 0]))},
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.8, [-14, 0, 0]), (1.6, [-14, 0, 0]), (2.4, [0, 0, 0]))},
-        "tail1": {"rotation": keys((0, [0, 0, 0]), (0.8, [-30, 0, 0]), (1.6, [-30, 0, 0]), (2.4, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.8, [0.85, 0.35, 0]), (1.6, [0.85, 0.35, 0]), (2.4, [0, 0, 0]))},
-    })
-    A["startle"] = dict(loop=False, length=1.0, bones={
-        "root": {"position": keys((0, [0, 0, 0]), (0.15, [0, 3.5, 1.5]), (0.35, [0, 0, 2]), (1.0, [0, 0, 0]),
-                                  easing="easeoutquad")},
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.15, [-100, 0, 35]), (0.7, [-90, 0, 30]), (1.0, [0, 0, 0]))},
-        "arm_l": {"rotation": keys((0, [0, 0, 0]), (0.15, [-100, 0, -35]), (0.7, [-90, 0, -30]), (1.0, [0, 0, 0]))},
-        "tail1": {"rotation": keys((0, [0, 0, 0]), (0.15, [-60, 0, 0]), (0.7, [-60, 0, 0]), (1.0, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.12, [-35, 0, 22]), (0.7, [-35, 0, 22]), (1.0, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.12, [-35, 0, -22]), (0.7, [-35, 0, -22]), (1.0, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.1, [0, 0.3, -0.8]), (0.7, [0, 0.1, -0.6]), (1.0, [0, 0, 0]))},
-    })
-    A["happy_hop"] = dict(loop=False, length=0.9, bones={
-        "root": {"position": keys((0, [0, 0, 0]), (0.25, [0, 3, 0]), (0.5, [0, 0, 0]), (0.9, [0, 0, 0]))},
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.25, [-160, 0, -20]), (0.6, [-150, 0, -15]), (0.9, [0, 0, 0]))},
-        "arm_l": {"rotation": keys((0, [0, 0, 0]), (0.25, [-160, 0, 20]), (0.6, [-150, 0, 15]), (0.9, [0, 0, 0]))},
-        "leg_r": {"rotation": keys((0, [0, 0, 0]), (0.25, [10, 0, 6]), (0.5, [0, 0, 0]))},
-        "leg_l": {"rotation": keys((0, [0, 0, 0]), (0.25, [10, 0, -6]), (0.5, [0, 0, 0]))},
-        "tail1": {"rotation": keys((0, [0, 0, 0]), (0.25, [-25, 15, 0]), (0.45, [-25, -15, 0]), (0.65, [-25, 10, 0]), (0.9, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.2, [0.4, 0.35, 0.3]), (0.7, [0.4, 0.2, 0.3]), (0.9, [0, 0, 0]))},
-    })
-    L = 1.3
-    def shake(t):
-        decay = max(0.0, 1 - t / L)
-        w = S(PI2 * t * 7) * decay
-        return {
-            "body": {"rotation": [0, 18 * w, 5 * w]},
-            "head": {"rotation": [0, -26 * w, -12 * w]},
-            "arm_r": {"rotation": [0, 0, 20 * abs(w)]},
-            "arm_l": {"rotation": [0, 0, -20 * abs(w)]},
-            "ear_l": {"rotation": [0, 0, 25 * abs(w)]},
-            "ear_r": {"rotation": [0, 0, -25 * abs(w)]},
-            "tail1": {"rotation": [0, 30 * w, 0]},
-            "ctrl_face": {"position": [min(1.0, 4 * decay), 0, 0]},
-        }
-    A["shake"] = dict(loop=False, length=L, bones=sample_loop(L, shake, 26))
-    L = 1.8
-    def sniff(t):
-        env = S(math.pi * t / L)
-        return {
-            "body": {"rotation": [22 * env, 0, 0]},
-            "head": {"rotation": [18 * env + 3 * S(PI2 * t * 5) * env, 0, 0]},
-            "arm_r": {"rotation": [-12 * env, 0, 4]},
-            "arm_l": {"rotation": [-12 * env, 0, -4]},
-            "ear_l": {"rotation": [12 * env, 0, 0]},
-            "ear_r": {"rotation": [12 * env, 0, 0]},
-        }
-    A["sniff"] = dict(loop=False, length=L, bones=sample_loop(L, sniff, 24))
-    A["paw_swipe"] = dict(loop=False, length=0.6, bones={
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.15, [-150, -10, 0]), (0.3, [-30, 10, 0]), (0.6, [0, 0, 0]), easing="easeoutquad")},
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.15, [0, 12, 0]), (0.3, [6, -14, 0]), (0.6, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.1, [-30, 0, 18]), (0.45, [-30, 0, 18]), (0.6, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.1, [-30, 0, -18]), (0.45, [-30, 0, -18]), (0.6, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.12, [0.3, 0.6, -0.5]), (0.45, [0.3, 0.3, -0.5]), (0.6, [0, 0, 0]))},
-    })
-    L = 1.8
-    def eat(t):
-        env = min(1.0, t / 0.3, (L - t) / 0.3)
-        return {
-            "arm_r": {"rotation": [-95 * env, -35 * env, 0]},
-            "head": {"rotation": [8 * env + 4 * S(PI2 * t * 3) * env, 0, 0]},
-            "ctrl_face": {"position": [0.35 * env, (0.3 + 0.3 * S(PI2 * t * 3)) * env, 0]},
-        }
-    A["eat"] = dict(loop=False, length=L, bones=sample_loop(L, eat, 24))
-    # копає / рубає (як гравець, що добуває блок)
-    L = 0.45
+    L = 0.3
     def dig(t):
         p = PI2 * t / L
         return {
-            "arm_r": {"rotation": [-70 - 45 * S(p), 0, 0]},
-            "body": {"rotation": [6, 6 * S(p), 0]},
-            "head": {"rotation": [12, 0, 0]},
+            "arm_r": {"rotation": [-70 - 38 * S(p), 6 * S(p), 0]},
+            "body": {"rotation": [0, 6 * S(p), 0]},
         }
-    A["dig"] = dict(loop=True, length=L, bones=sample_loop(L, dig, 12))
-    A["look_around"] = dict(loop=False, length=2.6, bones={
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [0, -45, 6]), (1.3, [0, -45, 6]), (1.8, [0, 42, -6]), (2.2, [0, 42, -6]), (2.6, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.7, [8, -15, 0]), (1.8, [8, 15, 0]), (2.6, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.7, [8, -15, 0]), (1.8, [8, 15, 0]), (2.6, [0, 0, 0]))},
-    })
-    A["meow"] = dict(loop=False, length=0.9, bones={
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.25, [-12, 0, 0]), (0.6, [-8, 0, 0]), (0.9, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.25, [10, 0, 0]), (0.9, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.25, [10, 0, 0]), (0.9, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.2, [0.1, 0.9, 0]), (0.55, [0.1, 0.6, 0]), (0.9, [0, 0, 0]))},
-    })
-    A["nuzzle"] = dict(loop=False, length=1.6, bones={
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.4, [12, 0, 0]), (1.2, [12, 0, 0]), (1.6, [0, 0, 0]))},
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.4, [6, 0, -22]), (0.8, [6, 0, 18]), (1.2, [4, 0, -14]), (1.6, [0, 0, 0]))},
-        "tail1": {"rotation": keys((0, [0, 0, 0]), (0.4, [-30, 0, 0]), (1.2, [-30, 0, 0]), (1.6, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.3, [0.9, 0, 0]), (1.3, [0.9, 0, 0]), (1.6, [0, 0, 0]))},
-    })
-    A["hurt"] = dict(loop=False, length=0.6, bones={
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.1, [-10, 0, 0]), (0.6, [0, 0, 0]), easing="easeoutquad")},
-        "head": {"rotation": keys((0, [0, 0, 0]), (0.1, [-14, 0, 6]), (0.6, [0, 0, 0]))},
-        "arm_r": {"rotation": keys((0, [0, 0, 0]), (0.1, [-40, 0, 25]), (0.6, [0, 0, 0]))},
-        "arm_l": {"rotation": keys((0, [0, 0, 0]), (0.1, [-40, 0, -25]), (0.6, [0, 0, 0]))},
-        "ear_l": {"rotation": keys((0, [0, 0, 0]), (0.1, [-40, 0, 28]), (0.6, [0, 0, 0]))},
-        "ear_r": {"rotation": keys((0, [0, 0, 0]), (0.1, [-40, 0, -28]), (0.6, [0, 0, 0]))},
-        "ctrl_face": {"position": keys((0, [0, 0, 0]), (0.08, [0.85, 0.5, 0]), (0.45, [0.6, 0.2, 0]), (0.6, [0, 0, 0]))},
-    })
-    # махає лапою (привітання)
+    A["dig"] = dict(loop=True, length=L, bones=sample_loop(L, dig, 10))
     L = 1.6
-    def wave(t):
-        env = min(1.0, t / 0.3, (L - t) / 0.3)
+    def eat(t):
+        env = min(1.0, t / 0.2, (L - t) / 0.2)
         return {
-            "arm_r": {"rotation": [-165 * env, 0, (-15 + 22 * S(PI2 * t * 2.2)) * env]},
-            "head": {"rotation": [0, 0, 6 * env]},
-            "tail1": {"rotation": [-20 * env, 12 * S(PI2 * t), 0]},
-            "ctrl_face": {"position": [0.3 * env, 0.25 * env, 0.2 * env]},
+            "arm_r": {"rotation": [(-85 + 6 * S(PI2 * t * 4)) * env, -28 * env, 0]},
+            "ctrl_face": {"position": [0.2 * env, (0.25 + 0.3 * S(PI2 * t * 4)) * env, 0]},
         }
-    A["wave"] = dict(loop=False, length=L, bones=sample_loop(L, wave, 24))
+    A["eat"] = dict(loop=False, length=L, bones=sample_loop(L, eat, 24))
 
     # для хвоста я пишу «додатне X = опустити»; у JSON навпаки, тож інвертуємо
     for d in A.values():
@@ -950,7 +728,7 @@ def cmd_preview(only=None):
                 t = d["length"] * i / n if d["loop"] else d["length"] * i / (n - 1)
                 pose = pose_from_anim(defs, name, t)
                 ctrl = pose.get("ctrl_face", {}).get("position", [0, 0, 0])
-                expr = "sleeping" if name == "sleep" else "neutral"
+                expr = "neutral"
                 tiles.append(label(render(bones, img, pose, 60, 10, scale=6, size=(260, 300), focus=(0, 0.85),
                                           face=face_overrides(expr, ctrl=ctrl)), f"{name} t={t:.2f}"))
             sheet(tiles, 6, f"anim_{name}.png")

@@ -1,6 +1,5 @@
 package com.retuzik.client.render;
 
-import com.retuzik.entity.BodyPose;
 import com.retuzik.entity.Expression;
 import com.retuzik.entity.FaceState;
 import com.retuzik.entity.RetuzikEntity;
@@ -30,7 +29,7 @@ public final class FaceAnimator {
     private final RandomSource random = RandomSource.create();
 
     public void apply(RetuzikEntity cat, AnimationProcessor<RetuzikEntity> bones, @Nullable EntityModelData data,
-                      float partialTick) {
+                      float partialTick, float limbSwing, float limbSwingAmount) {
         FaceState f = cat.face;
         double now = (cat.tickCount + partialTick) / 20.0;
         if (!f.initialized) {
@@ -44,7 +43,6 @@ public final class FaceAnimator {
         float dt = (float) Mth.clamp(now - f.lastTime, 0, 0.25);
         f.lastTime = now;
 
-        BodyPose pose = cat.getBodyPose();
         Expression expr = cat.getExpression();
         smoothTowards(f, expr, dt);
 
@@ -118,10 +116,8 @@ public final class FaceAnimator {
         // ---- голова: стежить за ціллю погляду (крім сну) + нахил від емоції
         GeoBone head = bones.getBone("head");
         if (head != null) {
-            if (pose != BodyPose.SLEEP) {
-                head.setRotX(head.getRotX() + pitch * Mth.DEG_TO_RAD);
-                head.setRotY(head.getRotY() + yaw * Mth.DEG_TO_RAD);
-            }
+            head.setRotX(head.getRotX() + pitch * Mth.DEG_TO_RAD);
+            head.setRotY(head.getRotY() + yaw * Mth.DEG_TO_RAD);
             head.setRotZ(head.getRotZ() + f.headTilt * Mth.DEG_TO_RAD);
         }
 
@@ -138,6 +134,9 @@ public final class FaceAnimator {
             tail3.setRotY(tail3.getRotY() + Mth.sin((float) now * 1.7f) * 0.12f);
         }
 
+        // ---- руки й ноги як у звичайного гравця
+        applyBody(bones, (float) (now * 20.0), limbSwing, limbSwingAmount);
+
         // ---- рот
         GeoBone mouth = bones.getBone("mouth");
         if (mouth != null) {
@@ -145,6 +144,39 @@ public final class FaceAnimator {
             mouth.setHidden(m < 0.02f);
             mouth.setScaleY(Math.max(0.001f, m));
         }
+    }
+
+    /**
+     * Ходьба/біг і спокій — ті самі формули, що у ванільній моделі гравця (HumanoidModel):
+     * ноги ±1.4·amount рад, руки протилежно до ноги свого боку, легке похитування рук у спокої.
+     * Значення додаються до анімацій GeckoLib, тож удар/копання поєднуються з ходьбою.
+     */
+    private static void applyBody(AnimationProcessor<RetuzikEntity> bones, float age, float swing, float amount) {
+        amount = Math.min(1f, amount);
+        float phase = swing * 0.6662f;
+        float legSwing = Mth.cos(phase) * 1.4f * amount;
+        float armSwing = Mth.cos(phase) * amount;
+        float idleZ = Mth.cos(age * 0.09f) * 0.05f + 0.05f;
+        float idleX = Mth.sin(age * 0.067f) * 0.05f;
+
+        GeoBone legR = bones.getBone("leg_r"), legL = bones.getBone("leg_l");
+        GeoBone armR = bones.getBone("arm_r"), armL = bones.getBone("arm_l");
+        if (legR != null) legR.setRotX(legR.getRotX() + legSwing);
+        if (legL != null) legL.setRotX(legL.getRotX() - legSwing);
+        // права рука йде разом із лівою ногою, ліва — з правою
+        if (armR != null) {
+            armR.setRotX(armR.getRotX() - armSwing + idleX);
+            armR.setRotZ(armR.getRotZ() + idleZ);
+        }
+        if (armL != null) {
+            armL.setRotX(armL.getRotX() + armSwing - idleX);
+            armL.setRotZ(armL.getRotZ() - idleZ);
+        }
+        // хвіст розгойдується в такт крокам
+        GeoBone tail1 = bones.getBone("tail1");
+        if (tail1 != null) tail1.setRotY(tail1.getRotY() + Mth.sin(phase) * 0.35f * amount);
+        GeoBone tail2 = bones.getBone("tail2");
+        if (tail2 != null) tail2.setRotY(tail2.getRotY() + Mth.sin(phase - 0.8f) * 0.25f * amount);
     }
 
     /** Наскільки «квадратні» кути ока: 2 — еліпс, більше — заокруглений прямокутник. */

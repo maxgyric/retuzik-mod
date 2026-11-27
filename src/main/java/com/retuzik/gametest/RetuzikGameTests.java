@@ -1,7 +1,6 @@
 package com.retuzik.gametest;
 
 import com.retuzik.RetuzikMod;
-import com.retuzik.entity.BodyPose;
 import com.retuzik.entity.Expression;
 import com.retuzik.entity.RetuzikEntity;
 import com.retuzik.registry.ModEntities;
@@ -32,16 +31,23 @@ public final class RetuzikGameTests {
             h.assertTrue(copy != null, "Не вдалося створити копію");
             copy.load(tag);
             h.assertTrue(copy.getExpressionOverride() == Expression.CURIOUS, "Вираз не зберігся");
-            h.assertTrue(copy.getBodyPose() == cat.getBodyPose(), "Поза не зберіглася");
+            h.assertTrue(RetuzikEntity.NAME.equals(copy.getCustomName() == null ? null : copy.getCustomName().getString())
+                    || copy.getCustomName() == null, "Імʼя зіпсувалося");
             h.succeed();
         });
     }
 
     @GameTest(template = "floor5", timeoutTicks = 100)
-    public static void sitsOnRequest(GameTestHelper h) {
+    public static void swingDoesNotCrash(GameTestHelper h) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 1, 2);
-        h.runAfterDelay(10, () -> cat.requestPose(BodyPose.SIT));
-        h.succeedWhen(() -> h.assertTrue(cat.getBodyPose() == BodyPose.SIT, "Ще не сів"));
+        h.runAfterDelay(10, () -> {
+            cat.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            for (String a : RetuzikEntity.ACTIONS) cat.triggerAction(a);
+        });
+        h.runAfterDelay(30, () -> {
+            h.assertTrue(cat.isAlive(), "Ретузік мав пережити дії");
+            h.succeed();
+        });
     }
 
     @GameTest(template = "floor5", timeoutTicks = 100)

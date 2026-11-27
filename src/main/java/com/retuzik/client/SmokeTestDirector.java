@@ -1,7 +1,6 @@
 package com.retuzik.client;
 
 import com.retuzik.RetuzikMod;
-import com.retuzik.entity.BodyPose;
 import com.retuzik.entity.Expression;
 import com.retuzik.entity.RetuzikEntity;
 import com.retuzik.registry.ModEntities;
@@ -29,32 +28,33 @@ import java.util.List;
  */
 public final class SmokeTestDirector {
     /** camAngle — звідки дивиться камера навколо кота (0 — спереду, 90 — збоку), dist — відстань, aim — висота точки погляду. */
-    private record Shot(String name, Expression expr, BodyPose pose, float camAngle, float dist, float aim,
-                        String action, int delay) {}
+    /**
+     * camAngle — звідки дивиться камера навколо кота (0 — спереду, 90 — збоку), dist — відстань,
+     * aim — висота точки погляду, walk — кіт іде вперед під час кадру.
+     */
+    private record Shot(String name, Expression expr, float camAngle, float dist, float aim,
+                        String action, boolean walk, int delay) {}
 
     private static final List<Shot> SHOTS = List.of(
-            new Shot("01_front", Expression.NEUTRAL, BodyPose.STAND, 0, 2.6f, 0.8f, null, 40),
-            new Shot("02_three_quarter", Expression.NEUTRAL, BodyPose.STAND, 35, 2.6f, 0.8f, null, 30),
-            new Shot("03_side", Expression.NEUTRAL, BodyPose.STAND, 90, 2.6f, 0.8f, null, 30),
-            new Shot("04_back", Expression.NEUTRAL, BodyPose.STAND, 180, 2.6f, 0.8f, null, 30),
-            new Shot("05_face_neutral", Expression.NEUTRAL, BodyPose.STAND, 0, 1.25f, 1.3f, null, 30),
-            new Shot("06_face_angry", Expression.ANGRY, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("07_face_cute", Expression.CUTE, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("08_face_happy", Expression.HAPPY, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("09_face_sad", Expression.SAD, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("10_face_scared", Expression.SCARED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("11_face_surprised", Expression.SURPRISED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("12_face_tired", Expression.TIRED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("13_face_curious", Expression.CURIOUS, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("14_face_annoyed", Expression.ANNOYED, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("15_face_sleeping", Expression.SLEEPING, BodyPose.STAND, 0, 1.25f, 1.3f, null, 40),
-            new Shot("16_sit", Expression.CALM, BodyPose.SIT, 30, 2.4f, 0.5f, null, 40),
-            new Shot("17_lie", Expression.CALM, BodyPose.LIE, 60, 2.6f, 0.3f, null, 40),
-            new Shot("18_sleep", Expression.SLEEPING, BodyPose.SLEEP, 30, 2.4f, 0.3f, null, 50),
-            new Shot("19_wave", Expression.HAPPY, BodyPose.STAND, 20, 2.6f, 0.9f, "wave", 14),
-            new Shot("20_yawn", Expression.NEUTRAL, BodyPose.STAND, 20, 2.6f, 0.9f, "yawn", 22),
-            new Shot("21_dig", Expression.NEUTRAL, BodyPose.STAND, 60, 2.6f, 0.8f, "dig", 6),
-            new Shot("22_startle", Expression.SCARED, BodyPose.STAND, 30, 2.6f, 0.8f, "startle", 4));
+            new Shot("01_front", Expression.NEUTRAL, 0, 2.6f, 0.8f, null, false, 40),
+            new Shot("02_three_quarter", Expression.NEUTRAL, 35, 2.6f, 0.8f, null, false, 30),
+            new Shot("03_side", Expression.NEUTRAL, 90, 2.6f, 0.8f, null, false, 30),
+            new Shot("04_back", Expression.NEUTRAL, 180, 2.6f, 0.8f, null, false, 30),
+            new Shot("05_face_neutral", Expression.NEUTRAL, 0, 1.25f, 1.3f, null, false, 30),
+            new Shot("06_face_angry", Expression.ANGRY, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("07_face_cute", Expression.CUTE, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("08_face_happy", Expression.HAPPY, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("09_face_sad", Expression.SAD, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("10_face_scared", Expression.SCARED, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("11_face_surprised", Expression.SURPRISED, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("12_face_tired", Expression.TIRED, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("13_face_curious", Expression.CURIOUS, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("14_face_annoyed", Expression.ANNOYED, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("15_face_sleeping", Expression.SLEEPING, 0, 1.25f, 1.3f, null, false, 40),
+            new Shot("16_walk", Expression.NEUTRAL, 70, 3.2f, 0.8f, null, true, 16),
+            new Shot("17_swing", Expression.ANGRY, 35, 2.6f, 0.9f, "swing", false, 2),
+            new Shot("18_dig", Expression.NEUTRAL, 60, 2.6f, 0.8f, "dig", false, 5),
+            new Shot("19_eat", Expression.HAPPY, 25, 2.2f, 1.0f, "eat", false, 14));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -100,7 +100,16 @@ public final class SmokeTestDirector {
             applyShot(mc, SHOTS.get(0));
             return;
         }
-        placeCamera(mc, SHOTS.get(shotIndex));
+        Shot cur = SHOTS.get(shotIndex);
+        placeCamera(mc, cur);
+        if (cur.walk()) {
+            mc.getSingleplayerServer().execute(() -> {
+                if (mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat) {
+                    // без ШІ кіт сам не ходить — переставляємо його потроху, як при ході
+                    cat.moveTo(cat.getX(), cat.getY(), cat.getZ() - 0.13, 180, 0);
+                }
+            });
+        }
         if (--waitLeft > 0) return;
 
         Shot shot = SHOTS.get(shotIndex);
@@ -160,7 +169,7 @@ public final class SmokeTestDirector {
         mc.getSingleplayerServer().execute(() -> {
             if (!(mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat)) return;
             cat.setExpressionOverride(shot.expr());
-            cat.setBodyPose(shot.pose());
+            cat.moveTo(catPos.x, catPos.y, catPos.z + (shot.walk() ? 1.0 : 0.0), 180, 0);
             cat.setYRot(180);
             cat.setYBodyRot(180);
             cat.setYHeadRot(180);

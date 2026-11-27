@@ -47,7 +47,7 @@ public final class ClientSelfCheck {
         }
         if (anims != null) {
             List<String> names = new ArrayList<>(RetuzikEntity.ACTIONS);
-            names.addAll(List.of("idle", "walk", "run", "sit", "lie", "sleep", "swim", "jump", "fall"));
+            names.add("idle");
             for (String n : names) {
                 if (anims.getAnimation("animation.retuzik." + n) == null) problems.add("немає анімації " + n);
             }

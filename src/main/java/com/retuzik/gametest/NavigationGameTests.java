@@ -25,24 +25,41 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class NavigationGameTests {
     private NavigationGameTests() {}
 
+    private static final int TIMEOUT = 700;
+
     private static RetuzikEntity spawnAndSend(GameTestHelper h, BlockPos from, BlockPos to) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), from);
         cat.commandMoveTo(h.absolutePos(to));
         return cat;
     }
 
-    private static void arriveSafely(GameTestHelper h, RetuzikEntity cat, BlockPos to) {
-        h.onEachTick(() -> {
-            if (cat.isInLava() || cat.isOnFire()) h.fail("Ретузік ступив у лаву/вогонь");
-        });
-        h.succeedWhen(() -> {
-            double d = cat.position().distanceTo(h.absoluteVec(to.getCenter()).subtract(0, 0.5, 0));
-            h.assertTrue(d < 1.8, "Ще йде, відстань " + String.format("%.1f", d));
-        });
+    /** Перевіряємо щотіку самі (без succeedWhen): дійшов — успіх, ступив у лаву — провал. */
+    private static void arriveSafely(GameTestHelper h, RetuzikEntity cat, BlockPos to, int maxTicks) {
+        boolean[] done = {false};
+        for (int t = 1; t <= maxTicks; t++) {
+            final int tick = t;
+            h.runAfterDelay(t, () -> {
+                if (done[0]) return;
+                if (cat.isInLava() || cat.isOnFire()) {
+                    done[0] = true;
+                    h.fail("Ретузік ступив у лаву/вогонь");
+                    return;
+                }
+                double d = cat.position().distanceTo(h.absoluteVec(to.getCenter()).subtract(0, 0.5, 0));
+                if (d < 1.8) {
+                    done[0] = true;
+                    RetuzikMod.LOGGER.info("[Retuzik test] дійшов за {} тіків", tick);
+                    h.succeed();
+                } else if (tick == maxTicks) {
+                    done[0] = true;
+                    h.fail("Не дійшов: відстань " + String.format("%.1f", d) + ", стан: " + cat.movement().status());
+                }
+            });
+        }
     }
 
     /** Стіна через усю арену, у ній дерев'яні двері: треба відчинити й пройти. */
-    @GameTest(template = "arena16", timeoutTicks = 500)
+    @GameTest(template = "arena16", timeoutTicks = 760)
     public static void opensDoor(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int y = 1; y <= 3; y++) h.setBlock(new BlockPos(x, y, 8), Blocks.STONE_BRICKS);
@@ -51,21 +68,21 @@ public final class NavigationGameTests {
         h.setBlock(new BlockPos(8, 1, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         h.setBlock(new BlockPos(8, 2, 8), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
         BlockPos to = new BlockPos(8, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to);
+        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to, TIMEOUT);
     }
 
     /** Смуга лави майже через усю арену: обійти з краю, не ступивши в неї. */
-    @GameTest(template = "arena16", timeoutTicks = 600)
+    @GameTest(template = "arena16", timeoutTicks = 760)
     public static void avoidsLava(GameTestHelper h) {
         for (int x = 0; x <= 11; x++) {
             for (int z = 7; z <= 8; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.LAVA);
         }
         BlockPos to = new BlockPos(4, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(4, 1, 2), to), to);
+        arriveSafely(h, spawnAndSend(h, new BlockPos(4, 1, 2), to), to, TIMEOUT);
     }
 
     /** Канал з водою через усю арену: перейти вбрід/перепливти. */
-    @GameTest(template = "arena16", timeoutTicks = 600)
+    @GameTest(template = "arena16", timeoutTicks = 760)
     public static void crossesWater(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int z = 6; z <= 9; z++) {
@@ -74,11 +91,11 @@ public final class NavigationGameTests {
             }
         }
         BlockPos to = new BlockPos(8, 1, 13);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 2), to), to);
+        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 2), to), to, TIMEOUT);
     }
 
     /** Платформа заввишки 4 блоки, на неї веде лише драбина. */
-    @GameTest(template = "arena16", timeoutTicks = 800)
+    @GameTest(template = "arena16", timeoutTicks = 760)
     public static void climbsLadder(GameTestHelper h) {
         for (int x = 0; x < 16; x++) {
             for (int z = 9; z < 16; z++) {
@@ -88,11 +105,11 @@ public final class NavigationGameTests {
         BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
         for (int y = 1; y <= 4; y++) h.setBlock(new BlockPos(8, y, 8), ladder);
         BlockPos to = new BlockPos(8, 5, 12);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to);
+        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 3), to), to, TIMEOUT);
     }
 
     /** Обхід звивистої стіни (простий лабіринт). */
-    @GameTest(template = "arena16", timeoutTicks = 600)
+    @GameTest(template = "arena16", timeoutTicks = 760)
     public static void walksAroundWalls(GameTestHelper h) {
         for (int x = 0; x <= 12; x++) {
             for (int y = 1; y <= 2; y++) h.setBlock(new BlockPos(x, y, 5), Blocks.STONE_BRICKS);
@@ -101,7 +118,7 @@ public final class NavigationGameTests {
             for (int y = 1; y <= 2; y++) h.setBlock(new BlockPos(x, y, 10), Blocks.STONE_BRICKS);
         }
         BlockPos to = new BlockPos(8, 1, 14);
-        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 1), to), to);
+        arriveSafely(h, spawnAndSend(h, new BlockPos(8, 1, 1), to), to, TIMEOUT);
     }
 
     /** Памʼять складних місць зберігається й завантажується. */

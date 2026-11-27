@@ -1,6 +1,9 @@
 package com.retuzik.entity;
 
-import com.retuzik.entity.goal.FollowPlayerGoal;
+import com.retuzik.brain.Brain;
+import com.retuzik.brain.BrainGoal;
+import com.retuzik.brain.activity.RestActivity;
+import com.retuzik.mind.Mind;
 import com.retuzik.entity.goal.MoveCommandGoal;
 import com.retuzik.navigation.MovementController;
 import com.retuzik.navigation.NavigationMemory;
@@ -20,13 +23,15 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +74,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     @Nullable
     private Expression expressionOverride;
-    private int scaredTicks;
+
+    private final Mind mind = new Mind();
+    private final Brain brain = new Brain(this);
+    private Vec3 lastSecondPos = Vec3.ZERO;
+    private int regenTimer;
+    private int petCooldown;
 
     private final NavigationMemory navMemory = new NavigationMemory();
     private final MovementController movement = new MovementController(this);
@@ -109,6 +119,14 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         return this.movement;
     }
 
+    public Mind mind() {
+        return this.mind;
+    }
+
+    public Brain brain() {
+        return this.brain;
+    }
+
     @Nullable
     private net.minecraft.core.BlockPos commandedPos;
 
@@ -142,14 +160,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     protected void registerGoals() {
-        // Тимчасовий набір цілей. Буде замінений системою рішень на етапі 4+.
+        // Плавання й двері — завжди; пряма команда важливіша за власні рішення;
+        // усе інше вирішує мозок (brain.Brain — Utility AI).
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         this.goalSelector.addGoal(2, new MoveCommandGoal(this));
-        this.goalSelector.addGoal(3, new FollowPlayerGoal(this, 8.0, 3.0));
-        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
-        this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0f));
-        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(3, new BrainGoal(this));
     }
 
     @Override
@@ -158,6 +174,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (!this.hasCustomName()) {
             this.setCustomName(Component.literal(NAME));
         }
+        this.mind.personality(this.getRandom());
         return super.finalizeSpawn(level, difficulty, spawnType, groupData);
     }
 
@@ -170,22 +187,83 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) return;
-        if (this.scaredTicks > 0) this.scaredTicks--;
         this.navMemory.decay(this.level().getGameTime());
+        if (this.petCooldown > 0) this.petCooldown--;
+
+        if (this.tickCount % 20 == 0) {
+            this.tickMindSecond();
+        }
         this.setExpression(this.computeExpression());
+    }
+
+    /** Раз на секунду: потреби, емоції, стосунки, відновлення здоровʼя. */
+    private void tickMindSecond() {
+        Vec3 pos = this.position();
+        float moved = this.lastSecondPos == Vec3.ZERO ? 0f : (float) Math.min(10, pos.distanceTo(this.lastSecondPos));
+        this.lastSecondPos = pos;
+        var perc = this.brain.perception;
+        boolean playerNear = perc.player != null && perc.playerDist < 16;
+        boolean resting = RestActivity.isResting(this.brain);
+        this.mind.tickSecond(moved, resting, perc.night, playerNear, perc.threat);
+        if (playerNear) {
+            this.mind.relationship(perc.player).tickTogether(20);
+            this.mind.relationship(perc.player).lastSeenGameTime = this.level().getGameTime();
+        }
+        if (perc.playerJustReturned && perc.player != null) {
+            this.mind.onPlayerReturned(perc.player, perc.playerAbsentTicks);
+            perc.playerJustReturned = false;
+        }
+        if (perc.thundering && this.getRandom().nextInt(30) == 0) {
+            this.mind.onScaryEvent(0.3f);
+        }
+        // як у гравця: ситий — потроху лікується, голодний — ні
+        if (this.mind.needs.hunger < 0.6f && this.getHealth() < this.getMaxHealth() && ++this.regenTimer >= 4) {
+            this.regenTimer = 0;
+            this.heal(1.0f);
+            this.mind.needs.hunger = Math.min(1f, this.mind.needs.hunger + 0.01f);
+        }
     }
 
     private Expression computeExpression() {
         if (this.expressionOverride != null) return this.expressionOverride;
-        if (this.scaredTicks > 0) return Expression.SCARED;
-        return Expression.NEUTRAL;
+        var perc = this.brain.perception;
+        return this.mind.chooseExpression(perc.player != null && perc.playerDist < 8);
+    }
+
+    // ------------------------------------------------------------ взаємодія з гравцем
+    /** ПКМ: їжею — погодувати, порожньою рукою — погладити. */
+    @Override
+    protected InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food != null) {
+            if (this.mind.needs.hunger < 0.08f) {
+                return InteractionResult.PASS; // ситий — не бере
+            }
+            if (!this.level().isClientSide) {
+                this.mind.onFed(player, food.nutrition());
+                if (!player.getAbilities().instabuild) stack.shrink(1);
+                this.triggerAction("eat");
+                this.getLookControl().setLookAt(player);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+        if (stack.isEmpty() && hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
+            if (!this.level().isClientSide && this.petCooldown <= 0) {
+                this.petCooldown = 20;
+                this.mind.onPetted(player);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+        return super.mobInteract(player, hand);
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean result = super.hurt(source, amount);
         if (result && !this.level().isClientSide) {
-            this.scaredTicks = 100;
+            Player byPlayer = source.getEntity() instanceof Player p ? p : null;
+            this.mind.onHurt(amount, byPlayer);
         }
         return result;
     }
@@ -229,6 +307,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("NavMemory", this.navMemory.save());
+        tag.put("Mind", this.mind.save());
         if (this.expressionOverride != null) {
             tag.putString("ExpressionOverride", this.expressionOverride.key());
         }
@@ -238,6 +317,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.navMemory.load(tag.getCompound("NavMemory"));
+        if (tag.contains("Mind")) this.mind.load(tag.getCompound("Mind"));
         this.expressionOverride = tag.contains("ExpressionOverride")
                 ? Expression.byKey(tag.getString("ExpressionOverride")) : null;
     }

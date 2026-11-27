@@ -30,6 +30,14 @@ import java.util.Locale;
 public final class RetuzikCommands {
     private RetuzikCommands() {}
 
+    private static final List<String> SETTABLE = buildSettable();
+
+    private static List<String> buildSettable() {
+        List<String> l = new java.util.ArrayList<>(List.of("hunger", "fatigue", "loneliness", "trust", "attachment"));
+        for (com.retuzik.mind.Emotion e : com.retuzik.mind.Emotion.values()) l.add(e.key());
+        return l;
+    }
+
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         List<String> expressions = new java.util.ArrayList<>(Arrays.stream(Expression.values()).map(Expression::key).toList());
@@ -49,7 +57,12 @@ public final class RetuzikCommands {
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(RetuzikCommands::gotoPos)))
                 .then(Commands.literal("come").executes(RetuzikCommands::come))
-                .then(Commands.literal("info").executes(RetuzikCommands::info)));
+                .then(Commands.literal("info").executes(RetuzikCommands::info))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("what", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(SETTABLE, b))
+                                .then(Commands.argument("value", com.mojang.brigadier.arguments.FloatArgumentType.floatArg(0, 1))
+                                        .executes(RetuzikCommands::setValue)))));
     }
 
     @Nullable
@@ -115,12 +128,64 @@ public final class RetuzikCommands {
     private static int info(CommandContext<CommandSourceStack> c) {
         RetuzikEntity cat = nearest(c.getSource());
         if (cat == null) return fail(c.getSource());
-        String text = String.format(Locale.ROOT,
-                "Ретузік: здоровʼя %.1f/%.1f, вираз %s%s, рух: %s, складних місць: %d, застрягань: %d, телепортів: %d",
-                cat.getHealth(), cat.getMaxHealth(), cat.getExpression().key(),
-                cat.getExpressionOverride() != null ? " (вручну)" : "", cat.movement().status(),
-                cat.getNavMemory().hardSpotCount(), cat.getNavMemory().stuckEvents(), cat.getNavMemory().teleports());
+        var m = cat.mind();
+        var n = m.needs;
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format(Locale.ROOT, "§eРетузік§r: здоровʼя %.0f/%.0f, зараз %s, вираз %s%s%n",
+                cat.getHealth(), cat.getMaxHealth(), cat.brain().currentLabel(), cat.getExpression().key(),
+                cat.getExpressionOverride() != null ? " (вручну)" : ""));
+        sb.append(String.format(Locale.ROOT, "Потреби: голод %.2f, втома %.2f, самотність %.2f%n",
+                n.hunger, n.fatigue, n.loneliness));
+        sb.append("Емоції:");
+        for (com.retuzik.mind.Emotion e : com.retuzik.mind.Emotion.values()) {
+            float v = m.emotions.get(e);
+            if (v > 0.05f) sb.append(String.format(Locale.ROOT, " %s %.2f", e.label, v));
+        }
+        sb.append('\n');
+        if (c.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player p) {
+            var r = m.relationship(p);
+            sb.append(String.format(Locale.ROOT, "До тебе: довіра %.2f, привʼязаність %.2f, годував %d раз(и), гладив %d%n",
+                    r.trust, r.attachment, r.timesFed, r.timesPetted));
+        }
+        sb.append("Характер: ").append(m.personality().describe()).append('\n');
+        sb.append(String.format(Locale.ROOT, "Рух: %s; складних місць %d, застрягань %d, телепортів %d",
+                cat.movement().status(), cat.getNavMemory().hardSpotCount(), cat.getNavMemory().stuckEvents(),
+                cat.getNavMemory().teleports()));
+        String text = sb.toString();
         c.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
+
+    private static int setValue(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        String what = StringArgumentType.getString(c, "what");
+        float v = com.mojang.brigadier.arguments.FloatArgumentType.getFloat(c, "value");
+        var m = cat.mind();
+        switch (what) {
+            case "hunger" -> m.needs.hunger = v;
+            case "fatigue" -> m.needs.fatigue = v;
+            case "loneliness" -> m.needs.loneliness = v;
+            case "trust", "attachment" -> {
+                if (!(c.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player p)) {
+                    c.getSource().sendFailure(Component.literal("Стосунки задаються від імені гравця."));
+                    return 0;
+                }
+                var r = m.relationship(p);
+                if (what.equals("trust")) r.trust = v; else r.attachment = v;
+            }
+            default -> {
+                com.retuzik.mind.Emotion e = null;
+                for (com.retuzik.mind.Emotion x : com.retuzik.mind.Emotion.values()) if (x.key().equals(what)) e = x;
+                if (e == null) {
+                    c.getSource().sendFailure(Component.literal("Невідомо: " + what));
+                    return 0;
+                }
+                m.emotions.set(e, v);
+            }
+        }
+        c.getSource().sendSuccess(() -> Component.literal(what + " = " + v), false);
+        return 1;
+    }
+
 }

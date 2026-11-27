@@ -65,3 +65,13 @@ jobs:
           name: retuzik-mod-jar
           path: build/libs/*.jar
           if-no-files-found: error
+
+      - name: Publish dev release (latest jar for players)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete dev --yes --cleanup-tag || true
+          gh release create dev build/libs/*.jar --prerelease --target "${GITHUB_SHA}" \
+            --title "Ретузік — свіжа збірка" \
+            --notes "Автоматична збірка з коміту ${GITHUB_SHA}. Пройшла: компіляцію, тести на сервері, запуск клієнта."

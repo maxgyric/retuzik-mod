@@ -157,6 +157,16 @@ public final class NavigationGameTests {
             var region = new net.minecraft.world.level.PathNavigationRegion(lvl, p.offset(-10, -10, -10), p.offset(10, 10, 10));
             var ev = new net.minecraft.world.level.pathfinder.WalkNodeEvaluator();
             ev.prepare(region, cat);
+            var ctxR = new net.minecraft.world.level.pathfinder.PathfindingContext(region, cat);
+            var ctxL = new net.minecraft.world.level.pathfinder.PathfindingContext(lvl, cat);
+            for (int dy = -1; dy <= 2; dy++) {
+                BlockPos q = p.offset(0, dy, 0);
+                RetuzikMod.LOGGER.info("[Retuzik test] diag y{}: level={} region={} typeR={} typeL={} rawR={} rawL={} mobTypeR={}",
+                        dy, lvl.getBlockState(q), region.getBlockState(q),
+                        ev.getPathType(ctxR, q.getX(), q.getY(), q.getZ()), ev.getPathType(ctxL, q.getX(), q.getY(), q.getZ()),
+                        ctxR.getPathTypeFromState(q.getX(), q.getY(), q.getZ()), ctxL.getPathTypeFromState(q.getX(), q.getY(), q.getZ()),
+                        ev.getPathTypeOfMob(ctxR, q.getX(), q.getY(), q.getZ(), cat));
+            }
             var start = ev.getStart();
             var out = new net.minecraft.world.level.pathfinder.Node[32];
             int n = start == null ? -1 : ev.getNeighbors(out, start);

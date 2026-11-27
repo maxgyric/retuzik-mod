@@ -139,25 +139,38 @@ public final class NavigationGameTests {
         });
     }
 
-    /** Діагностика: Ретузік із ванільним оцінювачем вузлів. */
-    @GameTest(template = "arena16", timeoutTicks = 400)
-    public static void diagCatVanillaEvaluator(GameTestHelper h) {
-        com.retuzik.navigation.RetuzikNavigation.debugUseVanillaEvaluator = true;
-        RetuzikEntity cat;
-        try {
-            cat = h.spawn(ModEntities.RETUZIK.get(), new BlockPos(8, 1, 2));
-        } finally {
-            com.retuzik.navigation.RetuzikNavigation.debugUseVanillaEvaluator = false;
-        }
-        BlockPos to = new BlockPos(8, 1, 13);
-        RetuzikEntity c = cat;
-        h.runAfterDelay(5, () -> {
-            net.minecraft.world.level.pathfinder.Path p = c.getNavigation().createPath(h.absolutePos(to), 1);
-            RetuzikMod.LOGGER.info("[Retuzik test] кіт (ванільний оцінювач): шлях {} вузлів, досяжний={}", p == null ? -1 : p.getNodeCount(), p != null && p.canReach());
-            net.minecraft.world.level.pathfinder.Path p2 = c.getNavigation().createPath(h.absolutePos(to), 0);
-            RetuzikMod.LOGGER.info("[Retuzik test] кіт accuracy0: шлях {} вузлів, досяжний={}, maxFall={}", p2 == null ? -1 : p2.getNodeCount(), p2 != null && p2.canReach(), c.getMaxFallDistance());
+    /** Діагностика: що бачить оцінювач вузлів навколо Ретузіка. */
+    @GameTest(template = "arena16", timeoutTicks = 200)
+    public static void diagNeighbors(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), new BlockPos(8, 1, 2));
+        h.runAfterDelay(40, () -> {
+            BlockPos p = cat.blockPosition();
+            var lvl = h.getLevel();
+            RetuzikMod.LOGGER.info("[Retuzik test] diag: pos={} onGround={} below={} here={} bb={}",
+                    p, cat.onGround(), lvl.getBlockState(p.below()), lvl.getBlockState(p), cat.getBoundingBox());
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos q = p.relative(d);
+                RetuzikMod.LOGGER.info("[Retuzik test] diag: {} -> {} type={} malus={}", d, q,
+                        net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeStatic(cat, q),
+                        cat.getPathfindingMalus(net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeStatic(cat, q)));
+            }
+            var region = new net.minecraft.world.level.PathNavigationRegion(lvl, p.offset(-10, -10, -10), p.offset(10, 10, 10));
+            var ev = new net.minecraft.world.level.pathfinder.WalkNodeEvaluator();
+            ev.prepare(region, cat);
+            var start = ev.getStart();
+            var out = new net.minecraft.world.level.pathfinder.Node[32];
+            int n = start == null ? -1 : ev.getNeighbors(out, start);
+            RetuzikMod.LOGGER.info("[Retuzik test] diag: start={} type={} malus={} neighbors={}",
+                    start, start == null ? null : start.type, start == null ? 0 : start.costMalus, n);
+            for (int i = 0; i < n; i++) {
+                RetuzikMod.LOGGER.info("[Retuzik test] diag:   nb {} type={} malus={}", out[i], out[i].type, out[i].costMalus);
+            }
+            ev.done();
+            var path = cat.getNavigation().createPath(h.absolutePos(new BlockPos(8, 1, 13)), 1);
+            RetuzikMod.LOGGER.info("[Retuzik test] diag: createPath -> {} nodes={} reach={} target={}",
+                    path, path == null ? -1 : path.getNodeCount(), path != null && path.canReach(), path == null ? null : path.getTarget());
+            h.succeed();
         });
-        h.runAfterDelay(20, h::succeed);
     }
 
     /** Памʼять складних місць зберігається й завантажується. */

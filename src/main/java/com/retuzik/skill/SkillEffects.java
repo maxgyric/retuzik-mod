@@ -31,6 +31,8 @@ public final class SkillEffects {
     private SkillEffects() {}
 
     public static boolean has(RetuzikEntity cat, Skill s, String perk) {
+        // викликається й з конструктора Entity (getMaxAirSupply), коли навичок ще немає
+        if (cat.skills() == null) return false;
         for (Skill.Perk p : s.perks) {
             if (p.key().equals(perk)) return cat.skills().level(s) >= p.level();
         }

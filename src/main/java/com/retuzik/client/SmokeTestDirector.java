@@ -77,6 +77,8 @@ public final class SmokeTestDirector {
             new Shot("32_sleep_bed", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:2", false, 25),
             new Shot("33_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
             new Shot("34_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
+            new Shot("34b_swim", Expression.HAPPY, 60, 2.8f, 0.9f, "swim", false, 20),
+            new Shot("34c_boat", Expression.HAPPY, 60, 3.2f, 1.2f, "boat", false, 20),
             new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 6),
             new Shot("36_death_late", Expression.HURT, 70, 2.8f, 0.6f, null, false, 12));
 
@@ -191,7 +193,30 @@ public final class SmokeTestDirector {
                             cat.setPosture(RetuzikEntity.POSTURE_STAND);
                             cat.crouchFor(200);
                             cat.setPose(net.minecraft.world.entity.Pose.CROUCHING);
+                        } else if ("swim".equals(cur.action()) || "boat".equals(cur.action())) {
+                            var lvl = mc.getSingleplayerServer().overworld();
+                            cat.setPosture(RetuzikEntity.POSTURE_STAND);
+                            cat.setPose(net.minecraft.world.entity.Pose.STANDING);
+                            boolean swim = "swim".equals(cur.action());
+                            net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(catPos);
+                            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                                lvl.setBlockAndUpdate(c.offset(dx, 0, dz), swim ? net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
+                                        : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                            }
+                            if (!swim) {
+                                var boat = net.minecraft.world.entity.EntityType.BOAT.create(lvl);
+                                boat.moveTo(catPos.x, catPos.y, catPos.z, 180, 0);
+                                lvl.addFreshEntity(boat);
+                                cat.startRiding(boat, true);
+                            }
+                            cat.playVoice(com.retuzik.registry.ModSounds.Kind.JOY);
                         } else if ("die".equals(cur.action())) {
+                            if (cat.getVehicle() != null) {
+                                var v = cat.getVehicle();
+                                cat.stopRiding();
+                                v.discard();
+                            }
+                            cat.moveTo(catPos.x, catPos.y, catPos.z, 180, 0);
                             cat.setPosture(RetuzikEntity.POSTURE_STAND);
                             cat.setPose(net.minecraft.world.entity.Pose.STANDING);
                             cat.hurt(cat.damageSources().generic(), 1000f);

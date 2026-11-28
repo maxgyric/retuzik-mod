@@ -731,6 +731,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     /** Сісти в човен до гравця / вийти, коли гравець вийшов. */
     private void tickBoat() {
+        if (this.isNoAi()) return;
         var perc = this.brain.perception;
         if (this.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat boat) {
             boolean withPlayer = boat.getPassengers().stream().anyMatch(p -> p instanceof Player);

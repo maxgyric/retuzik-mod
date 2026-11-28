@@ -70,7 +70,8 @@ public final class MindGameTests {
         if (h.getLevel().getDifficulty() == Difficulty.PEACEFUL) {
             h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
         }
-        Creeper creeper = h.spawn(EntityType.CREEPER, at(8, 1, 7));
+        // кріпер біля стіни, кіт — ближче до середини: тікати є куди
+        Creeper creeper = h.spawn(EntityType.CREEPER, at(8, 1, 3));
         creeper.setNoAi(true);
         creeper.setPersistenceRequired();
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), at(8, 1, 5));

@@ -80,7 +80,8 @@ public final class WorldObserver {
     private long nextProgressCheck;
     private long nextPrepCheck;
 
-    private record Candidate(float interest, Runnable action) {}
+    /** Реакція-кандидат: action повертає true, якщо репліка прозвучала; інакше спробуємо ще раз пізніше. */
+    private record Candidate(float interest, java.util.function.BooleanSupplier action, long expires) {}
 
     public WorldObserver(RetuzikEntity cat) {
         this.cat = cat;
@@ -101,8 +102,8 @@ public final class WorldObserver {
         return true;
     }
 
-    private void offer(float interest, Runnable action) {
-        if (this.best == null || interest > this.best.interest) this.best = new Candidate(interest, action);
+    private void offer(float interest, java.util.function.BooleanSupplier action) {
+        if (this.best == null || interest > this.best.interest) this.best = new Candidate(interest, action, now() + 200);
     }
 
     /** Раз на секунду (сервер). */
@@ -131,9 +132,11 @@ public final class WorldObserver {
         this.observeTravel();
 
         if (this.best != null && this.cat.brain().perception.threat < 0.25f) {
-            this.best.action.run();
+            // не вдалося сказати (щойно говорив) — спробує трохи згодом, поки реакція ще доречна
+            if (this.best.action.getAsBoolean() || now() > this.best.expires) this.best = null;
+        } else if (this.best != null && now() > this.best.expires) {
+            this.best = null;
         }
-        this.best = null;
     }
 
     // ------------------------------------------------------------ предмети
@@ -185,6 +188,7 @@ public final class WorldObserver {
             boolean special = com.retuzik.dialogue.DialogueLibrary.has("item.first." + path);
             Speaker.Priority pr = value >= 0.75f || special ? Speaker.Priority.URGENT : Speaker.Priority.NORMAL;
             this.offer(interest + (special ? 0.3f : 0f), () -> {
+                if (k.commented(key)) return true;
                 String origin = ContentClassifier.origin(ContentClassifier.id(item)).name().toLowerCase(java.util.Locale.ROOT);
                 boolean said = this.cat.speaker().say(pr, args,
                         "item.first." + path,
@@ -205,6 +209,7 @@ public final class WorldObserver {
                         if (p != null) this.cat.getLookControl().setLookAt(p, 30f, 30f);
                     }
                 }
+                return said;
             });
             return;
         }
@@ -214,13 +219,13 @@ public final class WorldObserver {
             return;
         }
         if (stack.getItem() instanceof TieredItem && value < 0.12f && stage >= 3 && ready("outdated:" + key, 24000)) {
-            this.offer(0.25f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, args, "item.outdated"));
+            this.offer(0.25f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, args, "item.outdated"); return true; });
             return;
         }
         if (value >= 0.5f && before.atLeast(KnowledgeLevel.INTERESTED) && ready("again:" + key, 9000)
                 && this.cat.getRandom().nextFloat() < 0.35f) {
-            this.offer(0.2f + value * 0.3f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, args,
-                    "item.again." + path, "item.again." + kind.key, "item.again"));
+            this.offer(0.2f + value * 0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, args,
+                    "item.again." + path, "item.again." + kind.key, "item.again"); return true; });
         }
     }
 
@@ -304,7 +309,9 @@ public final class WorldObserver {
                 this.cat.getLookControl().setLookAt(Vec3.atCenterOf(pos));
                 this.cat.mind().onSawSomethingNew(0.2f + cur * 0.3f);
                 if (special || cur >= 0.8f) this.cat.memory().record(MemoryEvent.NEW_BLOCK, key, now(), special);
+                return true;
             }
+            return false;
         });
     }
 
@@ -338,19 +345,21 @@ public final class WorldObserver {
                     this.cat.gainXp(Skill.EXPLORATION, 12);
                     this.cat.mind().onSawSomethingNew(0.5f);
                     if (id.getPath().equals("deep_dark")) this.cat.mind().onScaryEvent(0.5f);
+                    return true;
                 }
+                return false;
             });
         } else if (!firstObservation && before.atLeast(KnowledgeLevel.NOTICED) && now() - this.biomeLeftAt > 6000
                 && this.cat.getRandom().nextFloat() < 0.3f && ready("biome_back", 6000)) {
-            this.offer(0.3f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, a, "biome.back." + id.getPath(), "biome.back"));
+            this.offer(0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, a, "biome.back." + id.getPath(), "biome.back"); return true; });
         }
         this.biomeLeftAt = now();
         // клімат
         float temp = h.value().getBaseTemperature();
         if (temp < 0.15f && ready("climate_cold", 24000)) {
-            this.offer(0.3f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, "climate.cold"));
+            this.offer(0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, "climate.cold"); return true; });
         } else if (temp > 1.5f && ready("climate_hot", 24000)) {
-            this.offer(0.3f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, "climate.hot"));
+            this.offer(0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, "climate.hot"); return true; });
         }
     }
 
@@ -421,10 +430,12 @@ public final class WorldObserver {
                     this.cat.memory().record(MemoryEvent.FOUND_STRUCTURE, id.toString(), now(), true);
                     this.cat.gainXp(Skill.EXPLORATION, 20);
                     this.cat.mind().onSawSomethingNew(0.8f);
+                    return true;
                 }
+                return false;
             });
         } else if (ready("structure_again:" + id, 12000)) {
-            this.offer(0.3f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, a, "structure.again." + id.getPath(), "structure.again"));
+            this.offer(0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, a, "structure.again." + id.getPath(), "structure.again"); return true; });
         }
     }
 
@@ -456,6 +467,7 @@ public final class WorldObserver {
                     this.cat.getLookControl().setLookAt(e, 30f, 30f);
                     if (hostile) this.cat.mind().onScaryEvent(0.25f);
                 }
+                return said;
             });
             break;
         }
@@ -557,7 +569,7 @@ public final class WorldObserver {
         else this.playerIdleSeconds = 0;
         this.lastPlayerPos = p;
         if (this.playerIdleSeconds == 90 && this.cat.distanceTo(player) < 16) {
-            this.offer(0.4f, () -> this.cat.speaker().say(Speaker.Priority.CHATTER, "player.idle"));
+            this.offer(0.4f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, "player.idle"); return true; });
         }
         if (player.isFallFlying()) this.mechOnce("elytra_flight");
         if (player.isBlocking()) this.mechOnce("shield");
@@ -594,6 +606,7 @@ public final class WorldObserver {
             if (known >= 0) {
                 this.cat.memory().record(MemoryEvent.PROGRESS, String.valueOf(stage), now(), true);
                 this.offer(0.7f, () -> this.cat.speaker().say(Speaker.Priority.NORMAL, "progress." + stage));
+
             }
         }
     }

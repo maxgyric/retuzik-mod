@@ -173,8 +173,6 @@ public final class FaceAnimator {
 
         // ---- руки й ноги як у звичайного гравця
         applyBody(bones, (float) (now * 20.0), limbSwing, limbSwingAmount);
-
-    }
     }
 
     /**

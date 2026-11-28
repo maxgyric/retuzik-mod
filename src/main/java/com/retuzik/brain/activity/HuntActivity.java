@@ -181,7 +181,7 @@ public class HuntActivity extends Activity {
         boolean quick = this.prey instanceof AbstractFish && com.retuzik.skill.SkillEffects.has(b.cat, Skill.FISHING, "quick_paws");
         // підкрадається пригнувшись, перш ніж кинутися
         double pd = b.cat.distanceTo(this.prey);
-        if (!(this.prey instanceof AbstractFish) && pd < 7 && pd > 2.2) b.cat.crouchFor(6);
+        if (!(this.prey instanceof AbstractFish) && pd < 7 && pd > 3 && this.prey.getLastHurtByMob() == null) b.cat.crouchFor(4);
         this.melee.tick(b.cat, this.prey, b.speed(quick ? 1.6 : 1.3));
         return true;
     }

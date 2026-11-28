@@ -29,6 +29,8 @@ public class WaryActivity extends Activity {
     public float score(Brain b) {
         Mob m = b.perception.scariest;
         if (m == null || !b.cat.onGround()) return 0;
+        // від кріпера й великої загрози — не задкувати, а тікати
+        if (m instanceof net.minecraft.world.entity.monster.Creeper || b.perception.threat > 0.3f) return 0;
         long now = b.cat.level().getGameTime();
         if (m.getId() == this.lastMobId && now - this.lastAt < 600 && b.cat.brain().currentId() != null
                 && !"wary".equals(b.cat.brain().currentId())) return 0;

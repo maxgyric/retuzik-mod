@@ -55,7 +55,15 @@ public final class SmokeTestDirector {
             new Shot("17_swing", Expression.ANGRY, 35, 2.6f, 0.9f, "swing", false, 2),
             new Shot("18_dig", Expression.NEUTRAL, 60, 2.6f, 0.8f, "dig", false, 5),
             new Shot("19_eat", Expression.HAPPY, 25, 2.2f, 1.0f, "eat", false, 14),
-            new Shot("20_speech", Expression.HAPPY, 0, 3.0f, 1.3f, "speak", false, 20));
+            new Shot("20_speech", Expression.HAPPY, 0, 3.0f, 1.3f, "speak", false, 20),
+            new Shot("21_equipment", Expression.CURIOUS, 35, 2.6f, 0.9f, "equip", false, 20),
+            new Shot("22_equipment_side", Expression.NEUTRAL, 100, 2.6f, 0.9f, null, false, 20),
+            new Shot("23_menu_orders", Expression.HAPPY, 0, 3.0f, 1.0f, "menu:0", false, 30),
+            new Shot("24_menu_status", Expression.CALM, 0, 3.0f, 1.0f, "menu:1", false, 30),
+            new Shot("25_menu_skills", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:2", false, 30),
+            new Shot("26_menu_knowledge", Expression.CURIOUS, 0, 3.0f, 1.0f, "menu:3", false, 30),
+            new Shot("27_menu_journal", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:4", false, 30),
+            new Shot("28_inventory", Expression.CUTE, 0, 3.0f, 1.0f, "inventory", false, 30));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -105,8 +113,9 @@ public final class SmokeTestDirector {
             return;
         }
         Shot cur = SHOTS.get(shotIndex);
-        // інтерфейс ховаємо, крім кадрів, де перевіряємо саме його (репліки внизу екрана)
-        mc.options.hideGui = cur.action() == null || !cur.action().startsWith("speak");
+        // інтерфейс ховаємо, крім кадрів, де перевіряємо саме його (репліки, меню, інвентар)
+        String act = cur.action();
+        mc.options.hideGui = act == null || !(act.startsWith("speak") || act.startsWith("menu") || act.equals("inventory"));
         placeCamera(mc, cur);
         if (cur.walk()) {
             mc.getSingleplayerServer().execute(() -> {
@@ -118,9 +127,33 @@ public final class SmokeTestDirector {
         }
         if (settleLeft > 0) {
             if (--settleLeft == 0 && cur.action() != null) {
+                if (cur.action().startsWith("menu:") && mc.level.getEntity(catId) instanceof RetuzikEntity clientCat) {
+                    mc.setScreen(new com.retuzik.client.screen.InteractionScreen(clientCat,
+                            Integer.parseInt(cur.action().substring(5))));
+                    return;
+                }
                 mc.getSingleplayerServer().execute(() -> {
                     if (mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat) {
-                        if ("speak".equals(cur.action())) {
+                        if ("equip".equals(cur.action())) {
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH));
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_LEGGINGS));
+                            cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                            // трохи «досвіду», щоб екрани не були порожні
+                            cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 5));
+                            cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 12));
+                            cat.skills().setLevel(com.retuzik.skill.Skill.GATHERING, 3);
+                            cat.skills().setLevel(com.retuzik.skill.Skill.COMBAT, 2);
+                            cat.knowledge().raise("recipe:minecraft:wooden_pickaxe", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
+                            cat.knowledge().raise("recipe:minecraft:stick", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
+                            cat.observer().seeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
+                                    com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
+                        } else if ("inventory".equals(cur.action())) {
+                            var sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+                            cat.openInventoryFor(sp);
+                        } else if ("speak".equals(cur.action())) {
                             cat.speak(net.minecraft.network.chat.Component.literal("Ого, это что, ")
                                     .append(net.minecraft.world.item.Items.DIAMOND.getDescription())
                                     .append("? Проверка букв: ёжик, щука, ъ. Здесь так интересно, всё квадратное!"));
@@ -137,6 +170,7 @@ public final class SmokeTestDirector {
         Shot shot = SHOTS.get(shotIndex);
         Screenshot.grab(mc.gameDirectory, shot.name() + ".png", mc.getMainRenderTarget(),
                 msg -> RetuzikMod.LOGGER.info("[Retuzik smoke] {}", msg.getString()));
+        if (mc.screen != null) mc.setScreen(null);
         shotIndex++;
         if (shotIndex >= SHOTS.size()) {
             quitting = true;

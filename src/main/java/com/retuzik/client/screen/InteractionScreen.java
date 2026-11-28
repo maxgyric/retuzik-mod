@@ -46,8 +46,14 @@ public class InteractionScreen extends Screen {
     private int scroll;
 
     public InteractionScreen(RetuzikEntity cat) {
+        this(cat, 0);
+    }
+
+    /** tab — з якої вкладки відкрити (0 доручення, 1 стан, 2 навички, 3 знання, 4 журнал). */
+    public InteractionScreen(RetuzikEntity cat, int tab) {
         super(cat.getName());
         this.cat = cat;
+        this.tab = Tab.values()[Math.max(0, Math.min(Tab.values().length - 1, tab))];
     }
 
     @Override

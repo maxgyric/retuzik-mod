@@ -59,7 +59,7 @@ public final class SpeechHud implements LayeredDraw.Layer {
         int boxH = 6 + lineH * (lines.size() + 1) + 2;
         // над хотбаром, смужками здоровʼя/їжі/броні й написом назви предмета
         int bars = Math.max(mc.gui.leftHeight, mc.gui.rightHeight);
-        int bottom = Math.min(screenH - 76, screenH - bars - 24) - ClientConfig.SPEECH_OFFSET.get();
+        int bottom = screenH - Math.max(39, bars) - 22 - ClientConfig.SPEECH_OFFSET.get();
         int lift = (int) ((1f - Math.min(1f, age / FADE_IN)) * 4); // ледь «підпливає» на появі
         int x0 = (screenW - boxW) / 2;
         int y0 = bottom - boxH + lift;

@@ -674,7 +674,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
      * Раз на 30 с, коли спокійно: перевірити кандидатів у «дім» — точку відродження гравця (його ліжко)
      * і відомі ліжка поблизу. Найкращий за оцінкою стає домом; Ретузік каже, що про нього думає.
      */
-    private void checkHome() {
+    /** Перевірити кандидатів у дім зараз (також для автотестів). */
+    public void checkHome() {
         if (!(this.level() instanceof net.minecraft.server.level.ServerLevel sl) || this.brain.perception.threat > 0.05f) return;
         java.util.List<net.minecraft.core.BlockPos> cands = new java.util.ArrayList<>();
         if (this.brain.perception.player instanceof net.minecraft.server.level.ServerPlayer sp

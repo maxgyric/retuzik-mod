@@ -109,7 +109,7 @@ public final class WorldObserver {
     public void tickSecond() {
         if (!(this.cat.level() instanceof ServerLevel level)) return;
         this.tick++;
-        this.best = null;
+        // (кандидат, запропонований подією між тіками, тут не губиться — виконається нижче)
         Player player = this.cat.brain().perception.player;
         boolean seesPlayer = player != null && this.cat.distanceTo(player) < 10 && this.cat.hasLineOfSight(player);
 

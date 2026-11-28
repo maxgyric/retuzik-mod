@@ -296,4 +296,48 @@ public final class WorkGameTests {
                 () -> "Не прорубався до дерева: колод " + cat.inventory().count(s -> s.is(Items.OAK_LOG)) + ", заняття "
                         + cat.brain().currentLabel() + ", причина " + cat.recentFailure() + ", рух " + cat.movement().status());
     }
+
+    /** Упав у яму (стіни в 3 блоки): з «Підставкою» й землею в рюкзаку вилазить стовпом. */
+    @GameTest(template = "arena16", timeoutTicks = 520)
+    public static void pillarsOutOfPit(GameTestHelper h) {
+        for (int y = 1; y <= 3; y++) {
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                h.setBlock(at(8, y, 8).relative(d), Blocks.STONE);
+            }
+        }
+        RetuzikEntity cat = cat(h, at(8, 1, 8));
+        cat.skills().setLevel(Skill.BUILDING, 1);
+        cat.inventory().add(new ItemStack(Items.DIRT, 8));
+        cat.commandMoveTo(h.absolutePos(at(8, 1, 13)));
+        double startY = h.absoluteVec(net.minecraft.world.phys.Vec3.atBottomCenterOf(at(8, 1, 8))).y;
+        within(h, "pillarsOutOfPit", 500, () -> cat.getY() >= startY + 2.9 || cat.blockPosition().getZ() >= h.absolutePos(at(8, 1, 10)).getZ(),
+                () -> "Не виліз: y " + cat.getY() + " (старт " + startY + "), землі " + cat.inventory().count(s -> s.is(Items.DIRT))
+                        + ", причина " + cat.recentFailure() + ", рух " + cat.movement().status());
+    }
+
+    /** Ворожі моби помічають кота й нападають на нього. */
+    @GameTest(template = "arena16", timeoutTicks = 140)
+    public static void hostileMobTargetsCat(GameTestHelper h) {
+        RetuzikEntity cat = cat(h, at(4, 1, 4));
+        var zombie = h.spawn(EntityType.ZOMBIE, at(10, 1, 10));
+        within(h, "hostileMobTargetsCat", 120, () -> zombie.getTarget() == cat,
+                () -> "Зомбі не націлився на кота: ціль " + zombie.getTarget());
+    }
+
+    /** Довіряє — розповідає плани. */
+    @GameTest(template = "floor5", timeoutTicks = 40)
+    public static void tellsPlansWhenTrusting(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        cat.mind().relationship(p).trust = 0.9f;
+        cat.mind().relationship(p).attachment = 0.8f;
+        h.runAfterDelay(5, () -> {
+            cat.plans().tick2s();
+            h.assertTrue(!cat.plans().active().isEmpty(), "Не придумав жодного плану");
+            cat.tellPlans(p);
+            h.assertTrue(cat.speaker().lastCategory != null && cat.speaker().lastCategory.startsWith("plans.tell"),
+                    "Не розповів плани: " + cat.speaker().lastCategory);
+            h.succeed();
+        });
+    }
 }

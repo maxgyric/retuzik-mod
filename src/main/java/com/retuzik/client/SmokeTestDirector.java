@@ -69,7 +69,14 @@ public final class SmokeTestDirector {
             new Shot("26_menu_knowledge", Expression.CURIOUS, 0, 3.0f, 1.0f, "menu:3", false, 30),
             new Shot("27_menu_journal", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:4", false, 30),
             new Shot("27b_menu_inventory", Expression.HAPPY, 0, 3.0f, 1.0f, "menu:5", false, 30),
-            new Shot("28_inventory", Expression.CUTE, 0, 3.0f, 1.0f, "inventory", false, 30));
+            new Shot("28_inventory", Expression.CUTE, 0, 3.0f, 1.0f, "inventory", false, 30),
+            new Shot("29_guide_skills", Expression.NEUTRAL, 0, 3.0f, 1.0f, "guide:6", false, 30),
+            new Shot("30_guide_sleep", Expression.NEUTRAL, 0, 3.0f, 1.0f, "guide:3", false, 30),
+            new Shot("31_sit", Expression.TIRED, 60, 2.8f, 0.5f, "posture:1", false, 25),
+            new Shot("32_sleep_bed", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:2", false, 25),
+            new Shot("33_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
+            new Shot("34_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
+            new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 14));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -121,7 +128,7 @@ public final class SmokeTestDirector {
         Shot cur = SHOTS.get(shotIndex);
         // інтерфейс ховаємо, крім кадрів, де перевіряємо саме його (репліки, меню, інвентар)
         String act = cur.action();
-        mc.options.hideGui = act == null || !(act.startsWith("speak") || act.startsWith("menu") || act.equals("inventory"));
+        mc.options.hideGui = act == null || !(act.startsWith("speak") || act.startsWith("menu") || act.equals("inventory") || act.startsWith("guide"));
         placeCamera(mc, cur);
         if (cur.walk()) {
             mc.getSingleplayerServer().execute(() -> {
@@ -133,6 +140,10 @@ public final class SmokeTestDirector {
         }
         if (settleLeft > 0) {
             if (--settleLeft == 0 && cur.action() != null) {
+                if (cur.action().startsWith("guide:")) {
+                    mc.setScreen(new com.retuzik.client.screen.GuideScreen(Integer.parseInt(cur.action().substring(6))));
+                    return;
+                }
                 if (cur.action().startsWith("menu:") && mc.level.getEntity(catId) instanceof RetuzikEntity clientCat) {
                     mc.setScreen(new com.retuzik.client.screen.InteractionScreen(clientCat,
                             Integer.parseInt(cur.action().substring(5))));
@@ -161,6 +172,27 @@ public final class SmokeTestDirector {
                             cat.knowledge().raise("recipe:minecraft:stick", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
                             cat.observer().seeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
                                     com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
+                        } else if (cur.action().startsWith("posture:")) {
+                            byte pz = Byte.parseByte(cur.action().substring(8));
+                            cat.setPose(net.minecraft.world.entity.Pose.STANDING);
+                            if (pz == RetuzikEntity.POSTURE_SLEEP) {
+                                net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(catPos);
+                                mc.getSingleplayerServer().overworld().setBlockAndUpdate(bp, com.retuzik.registry.ModBlocks.CAT_BED.get().defaultBlockState());
+                                cat.moveTo(catPos.x, catPos.y + 0.19, catPos.z, 180, 0);
+                            } else {
+                                mc.getSingleplayerServer().overworld().setBlockAndUpdate(net.minecraft.core.BlockPos.containing(catPos),
+                                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                            }
+                            if (pz == RetuzikEntity.POSTURE_FAINT) cat.faintFromExhaustion(20);
+                            else cat.setPosture(pz);
+                        } else if ("crouch".equals(cur.action())) {
+                            cat.setPosture(RetuzikEntity.POSTURE_STAND);
+                            cat.crouchFor(200);
+                            cat.setPose(net.minecraft.world.entity.Pose.CROUCHING);
+                        } else if ("die".equals(cur.action())) {
+                            cat.setPosture(RetuzikEntity.POSTURE_STAND);
+                            cat.setPose(net.minecraft.world.entity.Pose.STANDING);
+                            cat.hurt(cat.damageSources().generic(), 1000f);
                         } else if ("inventory".equals(cur.action())) {
                             var sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
                             cat.openInventoryFor(sp);

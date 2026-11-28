@@ -62,7 +62,12 @@ public class GuideScreen extends Screen {
     private record Line(FormattedCharSequence text, int color, int indent, boolean heading, ItemStack icon) {}
 
     public GuideScreen() {
+        this(0);
+    }
+
+    public GuideScreen(int section) {
         super(Component.translatable("retuzik.guide.title"));
+        this.selected = Mth.clamp(section, 0, SECTIONS.size() - 1);
     }
 
     @Override

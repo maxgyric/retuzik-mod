@@ -43,6 +43,13 @@ public final class Parkour {
         BlockPos feet = this.cat.blockPosition();
         Vec3 d = goal.subtract(this.cat.position());
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
+        // 0) застряг у ямі (довкола стіни вище за стрибок) — вилізти стовпом на висоту стін
+        int wall = enclosure(level, feet);
+        if (wall >= 2) {
+            d = new Vec3(d.x, wall + 0.1, d.z);
+            goal = new Vec3(goal.x, feet.getY() + wall + 0.1, goal.z);
+            horiz = 0;
+        }
         // 1) ціль вище, а дорога не знаходиться — стовпом угору
         if (d.y >= 1.5 && horiz < 4.5) {
             int max = SkillEffects.has(this.cat, Skill.BUILDING, "pillar") ? 8 : SkillEffects.has(this.cat, Skill.BUILDING, "scaffold") ? 3 : 0;
@@ -50,7 +57,7 @@ public final class Parkour {
                 this.cat.failReason("cant_climb");
                 return false;
             }
-            int need = (int) Math.ceil(d.y);
+            int need = (int) Math.ceil(d.y - 0.2);
             if (need > max) {
                 this.cat.failReason("too_high");
                 return false;
@@ -132,6 +139,18 @@ public final class Parkour {
                 this.cat.failReason("no_blocks");
             }
         }
+    }
+
+    /** Яма: з усіх 4 боків стіни; повертає висоту найнижчої з них (0 — не яма). */
+    private static int enclosure(Level level, BlockPos feet) {
+        int min = Integer.MAX_VALUE;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int h = 0;
+            BlockPos q = feet.relative(dir);
+            while (h < 9 && !level.getBlockState(q.above(h)).getCollisionShape(level, q.above(h)).isEmpty()) h++;
+            min = Math.min(min, h);
+        }
+        return min == Integer.MAX_VALUE ? 0 : min;
     }
 
     private static boolean free(Level level, BlockPos p) {

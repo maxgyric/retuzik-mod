@@ -55,7 +55,57 @@ public final class RetuzikGameTests {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         h.runAfterDelay(20, () -> cat.hurt(h.getLevel().damageSources().generic(), 1.0f));
         h.runAfterDelay(25, () -> {
-            h.assertTrue(cat.getExpression() == Expression.SCARED, "Після удару мав злякатися");
+            Expression e = cat.getExpression();
+            h.assertTrue(e == Expression.HURT || e == Expression.SCARED, "Після удару мав скривитися/злякатися, а не " + e);
+            h.succeed();
+        });
+    }
+
+    /** Удар від гравця: болить → страшно → злиться → ображається. */
+    @GameTest(template = "floor5", timeoutTicks = 300)
+    public static void hurtEpisodeFromPlayer(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        net.minecraft.world.entity.player.Player pl = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pl.moveTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 1.5)));
+        java.util.List<Expression> seen = new java.util.ArrayList<>();
+        h.runAfterDelay(10, () -> cat.hurt(h.getLevel().damageSources().playerAttack(pl), 1.0f));
+        h.onEachTick(() -> {
+            Expression e = cat.getExpression();
+            if (seen.isEmpty() || seen.get(seen.size() - 1) != e) seen.add(e);
+        });
+        h.runAfterDelay(240, () -> {
+            int hurt = seen.indexOf(Expression.HURT), scared = seen.indexOf(Expression.SCARED),
+                    angry = seen.indexOf(Expression.ANGRY), off = seen.indexOf(Expression.OFFENDED);
+            h.assertTrue(hurt >= 0 && scared > hurt && angry > scared && off > angry,
+                    "Мала бути послідовність HURT→SCARED→ANGRY→OFFENDED, а було " + seen);
+            h.assertTrue(cat.mind().isOffended(), "Мав ображатися");
+            h.succeed();
+        });
+    }
+
+    /** Уві сні не говорить. */
+    @GameTest(template = "floor5", timeoutTicks = 60)
+    public static void silentWhileAsleep(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        h.runAfterDelay(10, () -> {
+            cat.mind().dozing = true;
+            h.assertFalse(cat.speaker().say(com.retuzik.dialogue.Speaker.Priority.URGENT, "thanks_food"), "Говорив уві сні");
+            h.succeed();
+        });
+    }
+
+    /** Shift+ПКМ з предметом не віддає предмет коту. */
+    @GameTest(template = "floor5", timeoutTicks = 60)
+    public static void shiftClickKeepsItem(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        net.minecraft.world.entity.player.Player pl = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        pl.moveTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 2.5)));
+        h.runAfterDelay(10, () -> {
+            pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+            pl.setShiftKeyDown(true);
+            cat.interact(pl, net.minecraft.world.InteractionHand.MAIN_HAND);
+            h.assertTrue(pl.getMainHandItem().getCount() == 3, "Shift+ПКМ забрав предмет");
+            h.assertTrue(cat.inventory().count(st -> st.is(net.minecraft.world.item.Items.DIAMOND)) == 0 && !cat.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND), "Кіт отримав предмет через Shift+ПКМ");
             h.succeed();
         });
     }

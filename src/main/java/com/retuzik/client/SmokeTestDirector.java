@@ -74,8 +74,8 @@ public final class SmokeTestDirector {
             new Shot("30_guide_sleep", Expression.NEUTRAL, 0, 3.0f, 1.0f, "guide:3", false, 30),
             new Shot("31_sit", Expression.TIRED, 60, 2.8f, 0.5f, "posture:1", false, 25),
             new Shot("32_sleep_bed", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:2", false, 25),
-            new Shot("33_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
-            new Shot("34_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
+            new Shot("33_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
+            new Shot("34_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
             new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 14));
 
     private static boolean active;

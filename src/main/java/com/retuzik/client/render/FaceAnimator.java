@@ -224,7 +224,7 @@ public final class FaceAnimator {
         switch (p) {
             case RetuzikEntity.POSTURE_SIT -> {
                 // сидить просто на землі, ноги вперед (як гравець у човні)
-                root.setPosY(root.getPosY() - 10f);
+                root.setPosY(-10f);
                 legR.setRotX(1.41f);
                 legR.setRotY(-0.31f);
                 legL.setRotX(1.41f);
@@ -239,8 +239,8 @@ public final class FaceAnimator {
                 // клубочком на боці: коліна й лапи підтягнуті, повільне дихання
                 float breath = Mth.sin(now * 1.6f) * 0.03f;
                 root.setRotZ(half);
-                root.setPosY(root.getPosY() + 6f);
-                root.setPosX(root.getPosX() - 14f);
+                root.setPosY(6f);
+                root.setPosX(-14f);
                 body.setRotX(-0.12f + breath);
                 legR.setRotX(1.0f);
                 legL.setRotX(1.15f);
@@ -255,8 +255,8 @@ public final class FaceAnimator {
             case RetuzikEntity.POSTURE_FAINT -> {
                 // на спині, лапи розкинуті
                 root.setRotX(half);
-                root.setPosY(root.getPosY() + 4f);
-                root.setPosZ(root.getPosZ() - 15f);
+                root.setPosY(4f);
+                root.setPosZ(-15f);
                 armR.setRotZ(0.9f);
                 armL.setRotZ(-0.9f);
                 armR.setRotX(0f);
@@ -274,10 +274,15 @@ public final class FaceAnimator {
             default -> {
             }
         }
+        root.setPosX(0);
+        root.setPosY(0);
+        root.setPosZ(0);
+        root.setRotX(0);
+        root.setRotZ(0);
         if (cat.isCrouching()) {
             // присів: нахил уперед від стегон, трохи нижче, голова дивиться вперед
-            body.setRotX(body.getRotX() - 0.45f);
-            root.setPosY(root.getPosY() - 2.5f);
+            body.setRotX(-0.45f);
+            root.setPosY(-2.5f);
             if (head != null) head.setRotX(head.getRotX() + 0.4f);
             armR.setRotX(armR.getRotX() + 0.25f);
             armL.setRotX(armL.getRotX() + 0.25f);

@@ -76,9 +76,9 @@ public final class SmokeTestDirector {
             new Shot("31_sit", Expression.TIRED, 60, 2.8f, 0.5f, "posture:1", false, 25),
             new Shot("32_sleep_bed", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:2", false, 25),
             new Shot("33_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
+            new Shot("33b_swim", Expression.HAPPY, 60, 2.8f, 0.9f, "swim", false, 20),
+            new Shot("33c_boat", Expression.HAPPY, 60, 3.2f, 1.2f, "boat", false, 20),
             new Shot("34_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
-            new Shot("34b_swim", Expression.HAPPY, 60, 2.8f, 0.9f, "swim", false, 20),
-            new Shot("34c_boat", Expression.HAPPY, 60, 3.2f, 1.2f, "boat", false, 20),
             new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 6),
             new Shot("36_death_late", Expression.HURT, 70, 2.8f, 0.6f, null, false, 12));
 
@@ -177,6 +177,12 @@ public final class SmokeTestDirector {
                             cat.observer().seeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
                                     com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
                         } else if (cur.action().startsWith("posture:")) {
+                            if (cat.getVehicle() != null) {
+                                var v = cat.getVehicle();
+                                cat.stopRiding();
+                                v.discard();
+                                cat.moveTo(catPos.x, catPos.y, catPos.z, 180, 0);
+                            }
                             byte pz = Byte.parseByte(cur.action().substring(8));
                             cat.setPose(net.minecraft.world.entity.Pose.STANDING);
                             if (pz == RetuzikEntity.POSTURE_SLEEP) {

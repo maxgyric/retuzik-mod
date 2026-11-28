@@ -58,8 +58,10 @@ public final class DialogueGameTests {
     public static void respectsCooldowns(GameTestHelper h) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         h.runAfterDelay(2, () -> {
-            boolean first = cat.speaker().say(Speaker.Priority.NORMAL, "chatter");
-            boolean second = cat.speaker().say(Speaker.Priority.NORMAL, "chatter");
+            // окремий «мовець», щоб власні репліки кота під час появи не заважали перевірці
+            Speaker sp = new Speaker(cat);
+            boolean first = sp.say(Speaker.Priority.NORMAL, "chatter");
+            boolean second = sp.say(Speaker.Priority.NORMAL, "chatter");
             h.assertTrue(first, "Перша репліка мала прозвучати");
             h.assertTrue(!second, "Друга одразу після першої — не можна (пауза)");
             h.succeed();

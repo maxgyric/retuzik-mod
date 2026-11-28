@@ -66,14 +66,14 @@ public class GatherActivity extends Activity {
 
     @Override
     public float score(Brain b) {
-        if (!RetuzikConfig.flag(RetuzikConfig.BREAK_BLOCKS, true)) return 0;
+        if (!b.cat.settings().blocks()) return 0;
         long now = b.cat.level().getGameTime();
         if (now < this.noTargetUntil) return 0;
         if (b.cat.inventory().isFull()) return 0;
         if (b.order().is(this.order())) return b.perception.threat > 0.5f ? 0.3f : 0.85f;
         if (!b.order().is(Order.FREE) || now < this.cooldownUntil) return 0;
         // самостійно — лише навчений, спокійний, бадьорий і з інструментом
-        if (!RetuzikConfig.flag(RetuzikConfig.AUTONOMOUS_WORK, true)) return 0;
+        if (!b.cat.settings().autonomous()) return 0;
         if (b.cat.skills().level(Skill.INDEPENDENCE) < 2 || b.personality().independence < 0.45f) return 0;
         if (b.needs().fatigue > 0.5f || b.needs().hunger > 0.6f || b.perception.threat > 0.05f) return 0;
         // «Довірений» (Самостійність 6) працює й далеко від тебе

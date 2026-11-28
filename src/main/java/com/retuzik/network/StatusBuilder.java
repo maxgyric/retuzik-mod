@@ -127,6 +127,7 @@ public final class StatusBuilder {
         t.put("equip", eq);
         t.putBoolean("muted", cat.isMuted());
         t.putInt("posture", cat.getPosture());
+        t.put("settings", cat.settings().save());
         t.putBoolean("hasCatBed", cat.catBed() != null);
         String fail = cat.recentFailure();
         if (fail != null) t.putString("fail", fail);

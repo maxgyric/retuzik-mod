@@ -76,7 +76,7 @@ public final class BlockBreaker {
 
     public Result tick() {
         if (this.target == null) return Result.FAILED;
-        if (!RetuzikConfig.flag(RetuzikConfig.BREAK_BLOCKS, true)) return Result.FAILED;
+        if (!this.cat.settings().blocks()) return Result.FAILED;
         var level = this.cat.level();
         BlockState state = level.getBlockState(this.target);
         if (state.isAir() || state.getBlock() != this.targetState.getBlock()) {

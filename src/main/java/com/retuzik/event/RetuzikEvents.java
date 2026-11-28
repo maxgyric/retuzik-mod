@@ -170,6 +170,13 @@ public final class RetuzikEvents {
      */
     private static void onJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if (e.getLevel().isClientSide() || !(e.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob)) return;
+        if (mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss && e.getLevel() instanceof ServerLevel sl) {
+            // візера щойно створили — страшно
+            for (RetuzikEntity c : sl.getEntitiesOfClass(RetuzikEntity.class, mob.getBoundingBox().inflate(48))) {
+                c.mind().emotions.add(Emotion.FEAR, 0.6f);
+                c.speaker().say(Speaker.Priority.URGENT, "boss.wither.summoned", "boss.wither.first");
+            }
+        }
         if (mob instanceof RetuzikEntity || mob instanceof net.minecraft.world.entity.NeutralMob) return;
         boolean hostile = mob instanceof net.minecraft.world.entity.monster.Enemy
                 || mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
@@ -260,10 +267,10 @@ public final class RetuzikEvents {
 
     // ------------------------------------------------------------ іти за гравцем крізь портал
     private static void onTravel(EntityTravelToDimensionEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || !RetuzikConfig.flag(RetuzikConfig.FOLLOW_THROUGH_PORTALS, true)) return;
+        if (!(e.getEntity() instanceof ServerPlayer p) || !RetuzikConfig.flag(RetuzikConfig.FOLLOW_THROUGH_PORTALS, true)) return; // і далі — налаштування кожного кота
         List<UUID> list = new ArrayList<>();
         for (RetuzikEntity c : p.serverLevel().getEntitiesOfClass(RetuzikEntity.class, p.getBoundingBox().inflate(16))) {
-            if (!c.isAlive() || c.orderState().is(Order.STAY) || c.orderState().is(Order.HOME)) continue;
+            if (!c.isAlive() || !c.settings().portals() || c.orderState().is(Order.STAY) || c.orderState().is(Order.HOME)) continue;
             if (c.mind().relationshipOrNull(p.getUUID()) == null) continue;
             list.add(c.getUUID());
         }

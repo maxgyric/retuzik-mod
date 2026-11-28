@@ -62,7 +62,7 @@ public class SeekFoodActivity extends Activity {
 
     @Nullable
     private BlockPos chestWithFood(Brain b) {
-        if (!RetuzikConfig.flag(RetuzikConfig.TAKE_FOOD_FROM_CHESTS, true)) return null;
+        if (!b.cat.settings().chestFood()) return null;
         if (b.cat.skills().level(Skill.SURVIVAL) < 3) return null;
         if (b.cat.level().getGameTime() < this.chestCooldownUntil) return null;
         for (var gp : b.cat.places().all(Places.Kind.CHEST)) {

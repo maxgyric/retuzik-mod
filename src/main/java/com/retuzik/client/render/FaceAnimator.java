@@ -61,6 +61,15 @@ public final class FaceAnimator {
         }
 
         // ---- моргання (не коли спить)
+        // позіхання: утомлений іноді потягується, очі заплющує
+        if ((expr == Expression.TIRED || cat.mind().needs.fatigue > 0.7f) && cat.getPosture() == RetuzikEntity.POSTURE_STAND && now >= f.nextYawnAt) {
+            f.yawnStart = now;
+            f.nextYawnAt = now + 14 + random.nextFloat() * 26;
+        } else if (now >= f.nextYawnAt) {
+            f.nextYawnAt = now + 10;
+        }
+        double yp = (now - f.yawnStart) / 2.2;
+        f.yawn = yp >= 0 && yp <= 1 ? Mth.sin((float) (yp * Math.PI)) : 0;
         float blink = 0;
         if (expr != Expression.SLEEPING) {
             if (now >= f.nextBlinkAt) {
@@ -130,7 +139,7 @@ public final class FaceAnimator {
         // під час моргання око трохи сплющується в ширину
         float blinkWide = 1f + 0.08f * blink;
         for (int i = 0; i < 2; i++) {
-            applyEye(bones, f, SIDES[i], SGN[i], blink, pupilMul, pulse, blinkWide, shineMul);
+            applyEye(bones, f, SIDES[i], SGN[i], Math.max(blink, f.yawn), pupilMul, pulse, blinkWide, shineMul);
         }
 
         // ---- вуха (+ випадкове посмикування)
@@ -174,6 +183,7 @@ public final class FaceAnimator {
         // ---- руки й ноги як у звичайного гравця
         applyBody(bones, (float) (now * 20.0), limbSwing, limbSwingAmount);
         applyPosture(cat, bones, (float) now);
+        applyAir(cat, bones, f, partialTick);
     }
 
     /**
@@ -286,6 +296,36 @@ public final class FaceAnimator {
             if (head != null) head.setRotX(head.getRotX() + 0.4f);
             armR.setRotX(armR.getRotX() + 0.25f);
             armL.setRotX(armL.getRotX() + 0.25f);
+        }
+    }
+
+    /** Позіхання, стрибок і падіння: руки вгору (потягується), у польоті — розкинуті для рівноваги. */
+    private static void applyAir(RetuzikEntity cat, AnimationProcessor<RetuzikEntity> bones, FaceState f, float pt) {
+        GeoBone armR = bones.getBone("arm_r"), armL = bones.getBone("arm_l"), head = bones.getBone("head");
+        GeoBone legR = bones.getBone("leg_r"), legL = bones.getBone("leg_l");
+        if (armR == null || armL == null || cat.getPosture() != RetuzikEntity.POSTURE_STAND) return;
+        if (f.yawn > 0.01f) {
+            armR.setRotX(armR.getRotX() + 2.7f * f.yawn);
+            armL.setRotX(armL.getRotX() + 2.7f * f.yawn);
+            armR.setRotZ(armR.getRotZ() + 0.35f * f.yawn);
+            armL.setRotZ(armL.getRotZ() - 0.35f * f.yawn);
+            if (head != null) head.setRotX(head.getRotX() + 0.35f * f.yawn);
+        }
+        if (cat.onGround() || cat.isInWater() || cat.isPassenger()) return;
+        double dy = cat.getY() - cat.yo;
+        if (dy < -0.2) {
+            // падає — розкинув лапи
+            float k = (float) Math.min(1, (-dy - 0.2) * 3);
+            armR.setRotZ(armR.getRotZ() + 1.1f * k);
+            armL.setRotZ(armL.getRotZ() - 1.1f * k);
+            if (legR != null) legR.setRotZ(legR.getRotZ() + 0.25f * k);
+            if (legL != null) legL.setRotZ(legL.getRotZ() - 0.25f * k);
+        } else if (dy > 0.05) {
+            // стрибок — лапи трохи назад, одна нога вперед
+            armR.setRotX(armR.getRotX() - 0.45f);
+            armL.setRotX(armL.getRotX() - 0.45f);
+            if (legR != null) legR.setRotX(legR.getRotX() + 0.4f);
+            if (legL != null) legL.setRotX(legL.getRotX() - 0.2f);
         }
     }
 

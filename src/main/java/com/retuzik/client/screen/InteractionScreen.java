@@ -45,7 +45,8 @@ import java.util.Map;
 public class InteractionScreen extends Screen {
     private enum Tab {
         ORDERS(0xFF4FC3F7, Items.LEAD), STATUS(0xFFFF6F91, Items.GOLDEN_APPLE), SKILLS(0xFFFFC857, Items.EXPERIENCE_BOTTLE),
-        KNOWLEDGE(0xFF9B7BFF, Items.BOOK), INVENTORY(0xFFF29E4C, Items.CHEST), JOURNAL(0xFF6EDC8C, Items.MAP);
+        KNOWLEDGE(0xFF9B7BFF, Items.BOOK), INVENTORY(0xFFF29E4C, Items.CHEST), JOURNAL(0xFF6EDC8C, Items.MAP),
+        SETTINGS(0xFF90A4AE, Items.COMPARATOR);
 
         final int color;
         final ItemStack icon;
@@ -153,9 +154,9 @@ public class InteractionScreen extends Screen {
     public InteractionScreen(RetuzikEntity cat, int tab) {
         super(cat.getName());
         this.cat = cat;
-        int[] map = {0, 1, 2, 3, 5, 4};
+        int[] map = {0, 1, 2, 3, 5, 4, 6};
         Tab[] tabs = Tab.values();
-        this.tab = tabs[map[Mth.clamp(tab, 0, 5)]];
+        this.tab = tabs[map[Mth.clamp(tab, 0, 6)]];
     }
 
     @Override
@@ -293,11 +294,20 @@ public class InteractionScreen extends Screen {
             }
             case INVENTORY -> {
                 int bx = cx + 112, by = cy + 140;
-                if (in(mx, my, bx, by, 150, 18)) {
+                if (in(mx, my, bx, by, 112, 15)) {
                     PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), "inventory"));
                     this.click();
                     return true;
                 }
+                if (in(mx, my, bx + 116, by, 58, 15)) {
+                    PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), "sort"));
+                    this.tabAt = Util.getMillis();
+                    this.click();
+                    return true;
+                }
+            }
+            case SETTINGS -> {
+                if (this.clickSettings(d, mx, my, cx, cy)) return true;
             }
             default -> {
             }
@@ -320,7 +330,7 @@ public class InteractionScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
+        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_7) {
             this.switchTab(Tab.values()[key - GLFW.GLFW_KEY_1]);
             return true;
         }
@@ -383,6 +393,7 @@ public class InteractionScreen extends Screen {
                 case KNOWLEDGE -> this.renderKnowledge(g, d, cx, cy, mouseX, mouseY, now);
                 case INVENTORY -> this.renderInventory(g, d, cx, cy, mouseX, mouseY, now);
                 case JOURNAL -> this.renderJournal(g, d, cx, cy, mouseX, mouseY, now);
+                case SETTINGS -> this.renderSettings(g, d, cx, cy, mouseX, mouseY, now);
             }
         }
         g.pose().popPose();
@@ -1145,7 +1156,8 @@ public class InteractionScreen extends Screen {
             g.pose().popPose();
         }
         // кнопка повного вікна (брати/класти речі)
-        this.actionButton(g, bx, cy + 140, 150, Component.translatable("retuzik.ui.open_backpack"), new ItemStack(Items.CHEST), accent, mouseX, mouseY, "openinv");
+        this.actionButton(g, bx, cy + 140, 112, Component.translatable("retuzik.ui.open_backpack"), new ItemStack(Items.CHEST), accent, mouseX, mouseY, "openinv");
+        this.actionButton(g, bx + 116, cy + 140, 58, Component.translatable("retuzik.ui.sort"), new ItemStack(Items.HOPPER), 0xFF9FA8DA, mouseX, mouseY, "sort");
     }
 
     private void equipSlot(GuiGraphics g, int x, int y, EquipmentSlot slot, Item ghost, int accent, int mouseX, int mouseY) {
@@ -1164,6 +1176,112 @@ public class InteractionScreen extends Screen {
             g.renderItemDecorations(this.font, st, x, y);
             if (hover) this.tooltipStack = st;
         }
+    }
+
+    // ================================================================= НАЛАШТУВАННЯ
+    private static final String[] TOGGLES = {"auto", "chest", "blocks", "portals", "sounds"};
+    private static final float[] CHAT_STEPS = {0f, 0.5f, 1f, 1.5f, 2f};
+
+    private void send(String action) {
+        PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), action));
+        this.refreshIn = 3;
+        this.click();
+    }
+
+    private boolean clickSettings(CompoundTag d, double mx, double my, int cx, int cy) {
+        CompoundTag st = d.getCompound("settings");
+        for (int i = 0; i < TOGGLES.length; i++) {
+            if (in(mx, my, cx, cy + 14 + i * 18, 170, 16)) {
+                this.send("set:" + TOGGLES[i] + ":" + !st.getBoolean(TOGGLES[i]));
+                return true;
+            }
+        }
+        int chy = cy + 14 + TOGGLES.length * 18 + 8;
+        float chat = st.contains("chat") ? st.getFloat("chat") : 1f;
+        int idx = 0;
+        for (int i = 0; i < CHAT_STEPS.length; i++) if (Math.abs(CHAT_STEPS[i] - chat) < 0.01f) idx = i;
+        if (in(mx, my, cx + 100, chy, 14, 14)) {
+            this.send("set:chat:" + CHAT_STEPS[Math.max(0, idx - 1)]);
+            return true;
+        }
+        if (in(mx, my, cx + 156, chy, 14, 14)) {
+            this.send("set:chat:" + CHAT_STEPS[Math.min(CHAT_STEPS.length - 1, idx + 1)]);
+            return true;
+        }
+        int rx = cx + 182, rw = W - RAIL_W - 16 - 182;
+        CompoundTag w = st.getCompound("weights");
+        var groups = com.retuzik.settings.CatSettings.Group.values();
+        for (int i = 0; i < groups.length; i++) {
+            int y = cy + 24 + i * 22;
+            float v = w.contains(groups[i].key()) ? w.getFloat(groups[i].key()) : 1f;
+            if (in(mx, my, rx, y + 9, 12, 12)) {
+                this.send("set:w." + groups[i].key() + ":" + Math.max(0f, v - 0.25f));
+                return true;
+            }
+            if (in(mx, my, rx + rw - 12, y + 9, 12, 12)) {
+                this.send("set:w." + groups[i].key() + ":" + Math.min(2f, v + 0.25f));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void renderSettings(GuiGraphics g, CompoundTag d, int cx, int cy, int mouseX, int mouseY, long now) {
+        CompoundTag st = d.getCompound("settings");
+        int accent = Tab.SETTINGS.color;
+        this.section(g, cx, cy, 170, Component.translatable("retuzik.ui.behaviour"), 0xFFB0BEC5);
+        for (int i = 0; i < TOGGLES.length; i++) {
+            int y = cy + 14 + i * 18;
+            boolean on = st.getBoolean(TOGGLES[i]);
+            boolean hover = in(mouseX, mouseY, cx, y, 170, 16);
+            float h = this.smooth("set" + i, hover ? 1f : 0f, 12f);
+            float k = this.smooth("tog" + i, on ? 1f : 0f, 10f);
+            UiDraw.card(g, cx, y, 170, 16, UiDraw.mix(UiDraw.CARD, UiDraw.CARD_HI, h), UiDraw.alpha(accent, 0.3f + 0.4f * h));
+            // перемикач
+            int tx = cx + 4, ty = y + 4;
+            UiDraw.round(g, tx, ty, 18, 8, UiDraw.mix(0xFF3A4152, 0xFF5FD27A, k));
+            int knob = tx + (int) (k * 10);
+            UiDraw.round(g, knob, ty - 1, 8, 10, 0xFFE9EDF5);
+            g.drawString(this.font, UiDraw.fit(this.font, Component.translatable("retuzik.ui.set." + TOGGLES[i]), 140), cx + 27, y + 4,
+                    on ? UiDraw.FG : UiDraw.DIM, false);
+            if (hover) this.tooltip = this.font.split(Component.translatable("retuzik.ui.set." + TOGGLES[i] + ".tip"), 200);
+        }
+        int chy = cy + 14 + TOGGLES.length * 18 + 8;
+        float chat = st.contains("chat") ? st.getFloat("chat") : 1f;
+        g.drawString(this.font, Component.translatable("retuzik.ui.set.chat"), cx, chy + 3, UiDraw.FG, false);
+        this.stepButton(g, cx + 100, chy, "-", mouseX, mouseY, accent);
+        String cv = chat == 0 ? Component.translatable("retuzik.ui.set.chat_off").getString() : "×" + chat;
+        g.drawString(this.font, cv, cx + 128 + (14 - this.font.width(cv)) / 2, chy + 3, 0xFFFFE08A, false);
+        this.stepButton(g, cx + 156, chy, "+", mouseX, mouseY, accent);
+        UiDraw.small(g, this.font, Component.translatable("retuzik.ui.set.config_note"), cx, chy + 22, UiDraw.FAINT, 0.75f);
+
+        int rx = cx + 182, rw = W - RAIL_W - 16 - 182;
+        this.section(g, rx, cy, rw, Component.translatable("retuzik.ui.priorities"), 0xFFFFC857);
+        UiDraw.small(g, this.font, Component.translatable("retuzik.ui.priorities.hint"), rx, cy + 12, UiDraw.DIM, 0.75f);
+        CompoundTag w = st.getCompound("weights");
+        int[] colors = {0xFFFF5A5A, 0xFFFFA43B, 0xFF7986CB, 0xFFB5793A, 0xFF4FD1C5, 0xFFFF7FBF};
+        var groups = com.retuzik.settings.CatSettings.Group.values();
+        for (int i = 0; i < groups.length; i++) {
+            int y = cy + 24 + i * 22;
+            float v = w.contains(groups[i].key()) ? w.getFloat(groups[i].key()) : 1f;
+            Component name = Component.translatable("retuzik.ui.prio." + groups[i].key());
+            g.drawString(this.font, name, rx, y, colors[i], false);
+            String vs = v == 0 ? Component.translatable("retuzik.ui.prio.never").getString() : "×" + v;
+            g.drawString(this.font, vs, rx + rw - this.font.width(vs), y, UiDraw.lighten(colors[i], 0.4f), false);
+            this.stepButton(g, rx, y + 9, "-", mouseX, mouseY, colors[i]);
+            UiDraw.bar(g, rx + 15, y + 12, rw - 30, 6, this.smooth("prio" + i, v / 2f, 8f), colors[i], -1);
+            g.fill(rx + 15 + (rw - 30) / 2, y + 11, rx + 16 + (rw - 30) / 2, y + 19, 0x88FFFFFF);
+            this.stepButton(g, rx + rw - 12, y + 9, "+", mouseX, mouseY, colors[i]);
+            if (in(mouseX, mouseY, rx, y, rw, 20)) {
+                this.tooltip = this.font.split(Component.translatable("retuzik.ui.prio." + groups[i].key() + ".tip"), 200);
+            }
+        }
+    }
+
+    private void stepButton(GuiGraphics g, int x, int y, String label, int mx, int my, int color) {
+        boolean hover = in(mx, my, x, y, 12, 12);
+        UiDraw.card(g, x, y, 12, 12, UiDraw.alpha(color, hover ? 0.5f : 0.2f), UiDraw.alpha(color, 0.8f));
+        g.drawString(this.font, label, x + (12 - this.font.width(label)) / 2 + 1, y + 2, 0xFFFFFFFF, false);
     }
 
     // ================================================================= ЖУРНАЛ

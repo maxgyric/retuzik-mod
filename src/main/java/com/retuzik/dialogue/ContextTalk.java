@@ -71,7 +71,7 @@ public final class ContextTalk {
         var level = this.cat.level();
         var c = this.cat.blockPosition();
         java.util.List<Runnable> opts = new java.util.ArrayList<>();
-        int water = 0, flowers = 0, lava = 0, snow = 0, leaves = 0;
+        int water = 0, flowers = 0, lava = 0, snow = 0, leaves = 0, fire = 0, bed = 0, table = 0, chest = 0;
         net.minecraft.core.BlockPos.MutableBlockPos m = new net.minecraft.core.BlockPos.MutableBlockPos();
         for (int dx = -7; dx <= 7; dx += 1) {
             for (int dz = -7; dz <= 7; dz += 1) {
@@ -84,6 +84,10 @@ public final class ContextTalk {
                     else if (st.is(net.minecraft.tags.BlockTags.FLOWERS)) flowers++;
                     else if (st.is(net.minecraft.world.level.block.Blocks.SNOW) || st.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK)) snow++;
                     else if (st.is(net.minecraft.tags.BlockTags.LEAVES)) leaves++;
+                    else if (st.is(net.minecraft.tags.BlockTags.FIRE) || st.is(net.minecraft.tags.BlockTags.CAMPFIRES)) fire++;
+                    else if (st.is(net.minecraft.tags.BlockTags.BEDS)) bed++;
+                    else if (st.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) table++;
+                    else if (st.is(net.neoforged.neoforge.common.Tags.Blocks.CHESTS)) chest++;
                 }
             }
         }
@@ -93,6 +97,10 @@ public final class ContextTalk {
         if (lava > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.lava"));
         if (snow > 8) opts.add(() -> this.say(SpeechArgs.NONE, "obs.snow"));
         if (leaves > 30) opts.add(() -> this.say(SpeechArgs.NONE, "obs.trees"));
+        if (fire > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.fire"));
+        if (bed > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.bed"));
+        if (table > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.crafting_table"));
+        if (chest > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.chest"));
         var animal = level.getNearestEntity(net.minecraft.world.entity.animal.Animal.class,
                 net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(12), this.cat,
                 this.cat.getX(), this.cat.getY(), this.cat.getZ(), this.cat.getBoundingBox().inflate(12, 4, 12));
@@ -194,6 +202,22 @@ public final class ContextTalk {
             String wk = "watch." + doing.name().toLowerCase(java.util.Locale.ROOT);
             out.add(new Topic(2.2f, () -> this.say(SpeechArgs.NONE, wk + ".chat", wk + ".progress")));
         }
+        // жарти — грайливі частіше
+        out.add(new Topic(0.4f + this.cat.mind().personality().playfulness, () -> this.say(SpeechArgs.NONE, "joke")));
+        // настрій словами
+        var em = this.cat.mind().emotions;
+        if (em.get(com.retuzik.mind.Emotion.IRRITATION) > 0.45f) out.add(new Topic(1.5f, () -> this.say(SpeechArgs.NONE, "mood.irritated")));
+        if (em.get(com.retuzik.mind.Emotion.JOY) > 0.65f) out.add(new Topic(1.2f, () -> this.say(SpeechArgs.NONE, "mood.joy")));
+        // у дорозі / на відпочинку
+        boolean moving = p.getDeltaMovement().horizontalDistanceSqr() > 0.004 || p.walkDist - p.walkDistO > 0.05f;
+        if (moving && this.cat.walkedSinceRest > 60) out.add(new Topic(1.3f, () -> this.say(SpeechArgs.NONE, "travel.talk")));
+        if (this.cat.getPosture() == com.retuzik.entity.RetuzikEntity.POSTURE_SIT || "rest".equals(this.cat.brain().currentId())) {
+            out.add(new Topic(2f, () -> this.say(SpeechArgs.NONE, "rest.talk")));
+        }
+        // пропозиції: відпочити після довгої дороги, дослідити щось
+        if (this.cat.walkedSinceRest > 300 && this.cat.mind().needs.fatigue > 0.35f) out.add(new Topic(1.2f, () -> this.say(SpeechArgs.NONE, "suggest.rest")));
+        if (!moving && !this.cat.brain().perception.night && em.get(com.retuzik.mind.Emotion.CURIOSITY) > 0.3f
+                && this.cat.mind().personality().curiosity > 0.5f) out.add(new Topic(0.7f, () -> this.say(SpeechArgs.NONE, "suggest.explore")));
         if (this.cat.catBed() == null && this.cat.mind().needs.fatigue > 0.4f) {
             out.add(new Topic(0.8f, () -> this.say(SpeechArgs.NONE, "about.no_bed")));
         }

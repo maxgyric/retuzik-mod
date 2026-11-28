@@ -109,6 +109,37 @@ public final class CatInventory {
                 || b == net.minecraft.world.level.block.Blocks.MUD || b == net.minecraft.world.level.block.Blocks.BASALT;
     }
 
+    /** Впорядкувати рюкзак: обʼєднати однакові, далі — зброя, інструменти, їжа, блоки, решта. */
+    public void sort() {
+        java.util.List<ItemStack> all = new java.util.ArrayList<>();
+        for (int i = 0; i < this.storage.getContainerSize(); i++) {
+            ItemStack s = this.storage.removeItemNoUpdate(i);
+            if (s.isEmpty()) continue;
+            for (ItemStack a : all) {
+                if (ItemStack.isSameItemSameComponents(a, s) && a.getCount() < a.getMaxStackSize()) {
+                    int move = Math.min(s.getCount(), a.getMaxStackSize() - a.getCount());
+                    a.grow(move);
+                    s.shrink(move);
+                    if (s.isEmpty()) break;
+                }
+            }
+            if (!s.isEmpty()) all.add(s);
+        }
+        all.sort(java.util.Comparator.comparingInt(CatInventory::sortGroup)
+                .thenComparing(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString()));
+        for (int i = 0; i < all.size() && i < this.storage.getContainerSize(); i++) this.storage.setItem(i, all.get(i));
+        this.storage.setChanged();
+    }
+
+    private static int sortGroup(ItemStack s) {
+        if (weaponScore(s) > 0) return 0;
+        if (s.getItem() instanceof net.minecraft.world.item.DiggerItem) return 1;
+        if (s.getItem() instanceof net.minecraft.world.item.ArmorItem) return 2;
+        if (s.has(net.minecraft.core.component.DataComponents.FOOD)) return 3;
+        if (s.getItem() instanceof net.minecraft.world.item.BlockItem) return 5;
+        return 4;
+    }
+
     public int junkBlockSlot() {
         return this.find(CatInventory::isJunkBlock);
     }

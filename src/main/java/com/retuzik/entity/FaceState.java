@@ -36,6 +36,9 @@ public final class FaceState {
     public float saccadeX, saccadeY;
 
     // посмикування вуха
+    /** Позіхання з потягуванням (коли втомлений). */
+    public double nextYawnAt = 20, yawnStart = -10;
+    public float yawn;
     public double nextEarTwitchAt;
     public double earTwitchStart = -10;
     public int earTwitchSide;

@@ -106,6 +106,11 @@ public final class Brain {
         float bestScore = 0;
         for (Activity a : this.activities) {
             float s = a.score(this);
+            // пріоритети з налаштувань кота (доручення від гравця не зменшуємо)
+            var grp = com.retuzik.settings.CatSettings.Group.of(a.id);
+            if (grp != null && s > 0 && !(this.order().order != com.retuzik.order.Order.FREE && s >= 0.8f)) {
+                s = Math.min(1.5f, s * this.cat.settings().weight(grp));
+            }
             if (a == this.current) s += STICKINESS;
             if (s > bestScore) {
                 bestScore = s;

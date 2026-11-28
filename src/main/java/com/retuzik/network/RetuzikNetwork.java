@@ -50,7 +50,18 @@ public final class RetuzikNetwork {
                     cat.onTalkedTo(sp);
                     sendStatus(sp, cat);
                 }
-                default -> {}
+                case "sort" -> {
+                    cat.inventory().sort();
+                    sendStatus(sp, cat);
+                }
+                default -> {
+                    // «set:ключ:значення» — налаштування поведінки цього кота
+                    if (p.action().startsWith("set:")) {
+                        String[] parts = p.action().split(":", 3);
+                        if (parts.length == 3) cat.settings().apply(parts[1], parts[2]);
+                        sendStatus(sp, cat);
+                    }
+                }
             }
         });
     }

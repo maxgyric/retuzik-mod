@@ -340,4 +340,25 @@ public final class WorkGameTests {
             h.succeed();
         });
     }
+
+    /** Налаштування кота зберігаються; сортування обʼєднує й упорядковує рюкзак. */
+    @GameTest(template = "floor5", timeoutTicks = 20)
+    public static void settingsAndSort(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        cat.settings().apply("auto", "false");
+        cat.settings().apply("w.work", "0");
+        cat.settings().apply("chat", "1.5");
+        var copy = new com.retuzik.settings.CatSettings();
+        copy.load(cat.settings().save());
+        h.assertTrue(!copy.autonomousWork && copy.weight(com.retuzik.settings.CatSettings.Group.WORK) == 0f
+                && Math.abs(copy.chattiness - 1.5f) < 1e-4, "Налаштування не зберіглися");
+        cat.inventory().storage.setItem(5, new ItemStack(Items.BREAD, 3));
+        cat.inventory().storage.setItem(9, new ItemStack(Items.BREAD, 4));
+        cat.inventory().storage.setItem(12, new ItemStack(Items.IRON_SWORD));
+        cat.inventory().sort();
+        h.assertTrue(cat.inventory().storage.getItem(0).is(Items.IRON_SWORD), "Зброя мала стати першою");
+        h.assertTrue(cat.inventory().storage.getItem(1).is(Items.BREAD) && cat.inventory().storage.getItem(1).getCount() == 7,
+                "Хліб мав обʼєднатися: " + cat.inventory().storage.getItem(1));
+        h.succeed();
+    }
 }

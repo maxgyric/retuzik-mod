@@ -69,6 +69,7 @@ public final class SmokeTestDirector {
             new Shot("26_menu_knowledge", Expression.CURIOUS, 0, 3.0f, 1.0f, "menu:3", false, 30),
             new Shot("27_menu_journal", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:4", false, 30),
             new Shot("27b_menu_inventory", Expression.HAPPY, 0, 3.0f, 1.0f, "menu:5", false, 30),
+            new Shot("27c_menu_settings", Expression.CALM, 0, 3.0f, 1.0f, "menu:6", false, 30),
             new Shot("28_inventory", Expression.CUTE, 0, 3.0f, 1.0f, "inventory", false, 30),
             new Shot("29_guide_skills", Expression.NEUTRAL, 0, 3.0f, 1.0f, "guide:6", false, 30),
             new Shot("30_guide_sleep", Expression.NEUTRAL, 0, 3.0f, 1.0f, "guide:3", false, 30),

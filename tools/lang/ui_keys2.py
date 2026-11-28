@@ -461,5 +461,64 @@ def main():
         json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
         print(lang, len(d))
 
+
+# ---------------------------------------------------------------- налаштування поведінки, сортування
+K2 = collections.OrderedDict()
+def k2(key, uk, ru, en): K2[key] = (uk, ru, en)
+k2('retuzik.ui.tab.settings', 'Налаштування', 'Настройки', 'Settings')
+k2('retuzik.ui.sort', 'Сортувати', 'Сортировать', 'Sort')
+k2('retuzik.ui.behaviour', 'Поведінка', 'Поведение', 'Behaviour')
+k2('retuzik.ui.set.auto', 'Сам береться за роботу', 'Сам берётся за работу', 'Works on his own')
+k2('retuzik.ui.set.auto.tip', 'Рубати й копати без доручення (коли досить самостійний).', 'Рубить и копать без поручения (когда достаточно самостоятелен).', 'Chop and mine without being asked.')
+k2('retuzik.ui.set.chest', 'Бере їжу із сундуків', 'Берёт еду из сундуков', 'Takes food from chests')
+k2('retuzik.ui.set.chest.tip', 'Голодний може взяти поїсти із сундука вдома.', 'Голодный может взять поесть из сундука дома.', 'May take food from the home chest when hungry.')
+k2('retuzik.ui.set.blocks', 'Ламає й ставить блоки', 'Ломает и ставит блоки', 'Breaks and places blocks')
+k2('retuzik.ui.set.blocks.tip', 'Рубати, добувати, прорубувати листя, ставити стовп чи місток.', 'Рубить, добывать, прорубать листву, ставить столб или мостик.', 'Chopping, mining, leaves, pillars and bridges.')
+k2('retuzik.ui.set.portals', 'Іде за тобою крізь портали', 'Идёт за тобой через порталы', 'Follows through portals')
+k2('retuzik.ui.set.portals.tip', 'Якщо був поруч, коли ти зайшов у портал.', 'Если был рядом, когда ты зашёл в портал.', 'If he was near when you entered.')
+k2('retuzik.ui.set.sounds', 'Звуки', 'Звуки', 'Sounds')
+k2('retuzik.ui.set.sounds.tip', 'Нявкання й інші звуки (поки аудіофайлів немає — тиша).', 'Мяуканье и другие звуки (пока аудиофайлов нет — тишина).', 'Meows and other sounds (silent until audio files are added).')
+k2('retuzik.ui.set.chat', 'Балакучість', 'Болтливость', 'Talkativeness')
+k2('retuzik.ui.set.chat_off', 'тихо', 'тихо', 'quiet')
+k2('retuzik.ui.set.config_note', 'Загальні межі — у config/retuzik-common.toml', 'Общие пределы — в config/retuzik-common.toml', 'Global limits: config/retuzik-common.toml')
+k2('retuzik.ui.priorities', 'Пріоритети', 'Приоритеты', 'Priorities')
+k2('retuzik.ui.priorities.hint', 'Що для нього важливіше у вільний час', 'Что для него важнее в свободное время', 'What matters more in free time')
+k2('retuzik.ui.prio.never', 'ніколи', 'никогда', 'never')
+P2 = {
+ 'safety': ('Безпека', 'Тікати, ховатися, обережність, захищатися.', 'Безопасность', 'Убегать, прятаться, осторожность, защищаться.', 'Safety', 'Flee, hide, caution, self-defence.'),
+ 'needs': ('Потреби', 'Їсти, спати, відпочивати, полювати заради їжі.', 'Потребности', 'Есть, спать, отдыхать, охотиться ради еды.', 'Needs', 'Eat, sleep, rest, hunt for food.'),
+ 'home': ('Дім', 'Повертатися додому, складати речі в сундук.', 'Дом', 'Возвращаться домой, складывать вещи в сундук.', 'Home', 'Go home, store items.'),
+ 'work': ('Робота', 'Рубати, добувати, майструвати, збирати речі.', 'Работа', 'Рубить, добывать, мастерить, собирать вещи.', 'Work', 'Chop, mine, craft, pick up items.'),
+ 'explore': ('Дослідження', 'Досліджувати, роздивлятися, займатися своїми планами.', 'Исследование', 'Исследовать, разглядывать, заниматься своими планами.', 'Exploring', 'Explore, investigate, own plans.'),
+ 'social': ('Компанія', 'Бути поруч із тобою, шукати компанії.', 'Компания', 'Быть рядом с тобой, искать компании.', 'Company', 'Stay near you, seek company.'),
+}
+for key, v in P2.items():
+    k2('retuzik.ui.prio.' + key, v[0], v[2], v[4])
+    k2('retuzik.ui.prio.' + key + '.tip', v[1], v[3], v[5])
+K.update(K2)
+K['retuzik.guide.settings.body'] = (K['retuzik.guide.settings.body'][0] + '''
+# Меню → Налаштування
+- Для кожного кота окремо: сам береться за роботу, бере їжу із сундуків, ламає/ставить блоки, іде крізь портали, звуки, балакучість.
+- Пріоритети (×0…×2): безпека, потреби, дім, робота, дослідження, компанія — що важливіше йому у вільний час. Твої доручення завжди важливіші.
+# Звуки
+- Система звуків готова, але аудіофайлів поки немає (тиша). Щоб додати: .ogg у assets/retuzik/sounds/ і запис у sounds.json (категорії: meow, content, displeased, fear, pain, joy, surprise, sleep, eat, warn, help).''',
+ K['retuzik.guide.settings.body'][1] + '''
+# Меню → Настройки
+- Для каждого кота отдельно: сам берётся за работу, берёт еду из сундуков, ломает/ставит блоки, идёт через порталы, звуки, болтливость.
+- Приоритеты (×0…×2): безопасность, потребности, дом, работа, исследование, компания — что важнее ему в свободное время. Твои поручения всегда важнее.
+# Звуки
+- Система звуков готова, но аудиофайлов пока нет (тишина). Чтобы добавить: .ogg в assets/retuzik/sounds/ и запись в sounds.json (категории: meow, content, displeased, fear, pain, joy, surprise, sleep, eat, warn, help).''',
+ K['retuzik.guide.settings.body'][2] + '''
+# Menu → Settings
+- Per cat: works on his own, chest food, breaks/places blocks, portals, sounds, talkativeness.
+- Priorities (×0…×2): safety, needs, home, work, exploring, company. Your orders always win.
+# Sounds
+- The sound system is ready but there are no audio files yet (silent). Add .ogg files under assets/retuzik/sounds/ and list them in sounds.json.''')
+for i in range(3):
+    pass
+_ck = list(K['retuzik.guide.controls.body'])
+_ck = [x.replace('1–6', '1–7') for x in _ck]
+K['retuzik.guide.controls.body'] = tuple(_ck)
+
 if __name__ == '__main__':
     main()

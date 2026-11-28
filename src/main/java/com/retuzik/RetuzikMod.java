@@ -25,6 +25,7 @@ public final class RetuzikMod {
         ModEntities.ENTITIES.register(modBus);
         com.retuzik.registry.ModBlocks.init();
         com.retuzik.registry.ModBlocks.BLOCKS.register(modBus);
+        com.retuzik.registry.ModSounds.SOUNDS.register(modBus);
         ModItems.ITEMS.register(modBus);
         com.retuzik.registry.ModMenus.MENUS.register(modBus);
         modBus.addListener(com.retuzik.network.RetuzikNetwork::register);

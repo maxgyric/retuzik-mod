@@ -67,7 +67,7 @@ public final class Speaker {
         // «помовч» — лише найважливіше
         boolean important = pr == Priority.URGENT || pr == Priority.REPLY;
         if (this.cat.isMuted() && !important) return false;
-        double chat = RetuzikConfig.num(RetuzikConfig.CHATTINESS, 1.0);
+        double chat = this.cat.settings().chat();
         if (chat <= 0.001 && !important) return false;
         if (pr == Priority.REPLY) {
             // ні пауз, ні кулдаунів
@@ -92,6 +92,7 @@ public final class Speaker {
             if (line == null) continue;
             Component text = this.fill(line.text(), ctx, args);
             this.cat.speak(text);
+            this.cat.playVoice(com.retuzik.registry.ModSounds.forCategory(cat));
             this.remember(line.text());
             this.cooldownUntil.put(cat, now + pr.categoryCooldown);
             this.lastSaid = now;

@@ -1,0 +1,46 @@
+{
+  "cat.meow": {
+    "subtitle": "subtitles.retuzik.cat.meow",
+    "sounds": []
+  },
+  "cat.content": {
+    "subtitle": "subtitles.retuzik.cat.content",
+    "sounds": []
+  },
+  "cat.displeased": {
+    "subtitle": "subtitles.retuzik.cat.displeased",
+    "sounds": []
+  },
+  "cat.fear": {
+    "subtitle": "subtitles.retuzik.cat.fear",
+    "sounds": []
+  },
+  "cat.pain": {
+    "subtitle": "subtitles.retuzik.cat.pain",
+    "sounds": []
+  },
+  "cat.joy": {
+    "subtitle": "subtitles.retuzik.cat.joy",
+    "sounds": []
+  },
+  "cat.surprise": {
+    "subtitle": "subtitles.retuzik.cat.surprise",
+    "sounds": []
+  },
+  "cat.sleep": {
+    "subtitle": "subtitles.retuzik.cat.sleep",
+    "sounds": []
+  },
+  "cat.eat": {
+    "subtitle": "subtitles.retuzik.cat.eat",
+    "sounds": []
+  },
+  "cat.warn": {
+    "subtitle": "subtitles.retuzik.cat.warn",
+    "sounds": []
+  },
+  "cat.help": {
+    "subtitle": "subtitles.retuzik.cat.help",
+    "sounds": []
+  }
+}

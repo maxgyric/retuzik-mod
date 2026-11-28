@@ -101,7 +101,7 @@ public final class AutonomyGameTests {
                 () -> "Не пішов шукати: заняття " + cat.brain().currentLabel() + ", простій " + cat.brain().orderStall);
     }
 
-    /** Стовбур, повністю схований у листі (і низ, і крона): рубає всі 5 колод, а не лише видимі. */
+    /** Стовбур, повністю схований у листі (і низ, і крона): рубає всі 5 колод, а не лише 3 нижні. */
     @GameTest(template = "arena16", timeoutTicks = 1820)
     public static void chopsWholeTrunkInLeaves(GameTestHelper h) {
         h.setBlock(at(8, 0, 10), Blocks.DIRT);

@@ -286,10 +286,13 @@ public class GatherActivity extends Activity {
         BlockState below = level.getBlockState(pos.below());
         if (!(below.is(BlockTags.DIRT) || below.is(net.minecraft.world.level.block.Blocks.MUD))) return false;
         // над колодою мають бути колоди й листя (дерево), а не дошки
-        for (int i = 1; i <= 8; i++) {
-            BlockState s = level.getBlockState(pos.above(i));
+        for (int i = 1; i <= 10; i++) {
+            BlockPos q = pos.above(i);
+            BlockState s = level.getBlockState(q);
             if (s.is(BlockTags.LEAVES)) return true;
             if (!s.is(BlockTags.LOGS)) return false;
+            // листя довкола стовбура — теж дерево (крона обступає колоди)
+            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(q.relative(d)).is(BlockTags.LEAVES)) return true;
         }
         return false;
     }

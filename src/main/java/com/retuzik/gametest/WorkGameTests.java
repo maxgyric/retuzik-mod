@@ -242,4 +242,35 @@ public final class WorkGameTests {
         h.assertTrue(!noPick.accepted(), "Погодився добувати руду без кирки й навички");
         h.succeed();
     }
+
+    /** Голодний сам іде до куща солодких ягід і збирає їх (заняття «forage»). */
+    @GameTest(template = "arena16", timeoutTicks = 620)
+    public static void picksBerriesWhenHungry(GameTestHelper h) {
+        for (int i = 0; i < 3; i++) {
+            h.setBlock(at(4 + i * 3, 1, 12), net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3));
+        }
+        RetuzikEntity cat = cat(h, at(8, 1, 4));
+        cat.mind().needs.hunger = 0.7f;
+        within(h, "picksBerriesWhenHungry", 600,
+                () -> cat.inventory().count(st -> st.is(net.minecraft.world.item.Items.SWEET_BERRIES)) > 0 || cat.mind().needs.hunger < 0.5f,
+                () -> "Не зібрав ягід: заняття " + cat.brain().currentLabel() + ", голод " + cat.mind().needs.hunger);
+    }
+
+    /** «Дай мені їжі» — кидає їжу гравцю, рюкзак худне. */
+    @GameTest(template = "floor5", timeoutTicks = 60)
+    public static void givesFoodOnOrder(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        var p = h.makeMockServerPlayerInLevel();
+        p.moveTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 1.5)));
+        cat.mind().relationship(p).trust = 0.8f;
+        cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 6));
+        h.runAfterDelay(5, () -> cat.receiveOrder(p, Order.GIVE_FOOD));
+        h.runAfterDelay(30, () -> {
+            int left = cat.inventory().count(st -> st.is(net.minecraft.world.item.Items.BREAD));
+            h.assertTrue(left < 6, "Не віддав їжі: у рюкзаку досі " + left);
+            h.assertTrue(cat.orderState().order != Order.GIVE_FOOD, "Миттєве доручення стало станом");
+            h.succeed();
+        });
+    }
 }

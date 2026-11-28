@@ -104,9 +104,12 @@ public final class KnowledgeGameTests {
                 "structure.first.end_city", "boss.dragon.first", "boss.dragon.victory", "boss.wither.victory",
                 "learn.mob.ghast", "learn.recipe", "mech.first.smelting", "order.accept.follow", "refuse.tired",
                 "refuse.scared", "gift.thanks", "home.found", "craft.done", "craft.missing", "fight.win", "hunt.success",
-                "skill.up", "recall", "prep.nether.first", "near_death", "player.digging_long");
+                "skill.up", "recall", "prep.nether.first", "near_death", "player.digging_long",
+                "hurt.angry", "hurt.offended", "offended.forgive", "petted_asleep", "player.lost.home", "player.found",
+                "player.reunion", "forage.start", "fish.caught", "present.give", "question.item", "about.home_far",
+                "order.accept.give_all", "order.accept.guard_home", "refuse.no_chest", "danger.warn", "talk.love");
         for (String c : required) h.assertTrue(DialogueLibrary.has(c), "немає категорії реплік: " + c);
-        h.assertTrue(DialogueLibrary.totalLines() >= 1800, "замало реплік: " + DialogueLibrary.totalLines());
+        h.assertTrue(DialogueLibrary.totalLines() >= 2300, "замало реплік: " + DialogueLibrary.totalLines());
         RetuzikMod.LOGGER.info("[Retuzik test] реплік: {} у {} категоріях", DialogueLibrary.totalLines(), DialogueLibrary.categories());
         h.succeed();
     }

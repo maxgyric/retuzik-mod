@@ -204,6 +204,13 @@ public class InteractionScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    /** Що він зараз робить — мовою гравця. */
+    private static Component activity(CompoundTag d) {
+        String id = d.getString("act");
+        if (id.isEmpty()) return Component.literal(d.getString("activity"));
+        return Component.translatableWithFallback("retuzik.activity." + id, d.getString("activity"));
+    }
+
     private int moodColor(String expr) {
         return MOOD_COLORS.getOrDefault(expr, 0xFF9AA5B1);
     }
@@ -281,7 +288,7 @@ public class InteractionScreen extends Screen {
                 }
             }
             case INVENTORY -> {
-                int bx = cx + 112, by = cy + 132;
+                int bx = cx + 112, by = cy + 140;
                 if (in(mx, my, bx, by, 150, 18)) {
                     PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), "inventory"));
                     this.click();
@@ -445,7 +452,7 @@ public class InteractionScreen extends Screen {
         if (d.contains("activity")) {
             int room = x + w - tw - 16 - nx;
             if (room > 30) {
-                g.drawString(this.font, UiDraw.fit(this.font, Component.translatable("retuzik.ui.now", d.getString("activity")), room),
+                g.drawString(this.font, UiDraw.fit(this.font, Component.translatable("retuzik.ui.now", activity(d)), room),
                         nx, y + 7, UiDraw.DIM, false);
             }
         }
@@ -572,7 +579,7 @@ public class InteractionScreen extends Screen {
         InventoryScreen.renderEntityInInventoryFollowsMouse(g, cx + 1, cy + 1, cx + 95, cy + 127, 46, 0.0625f, mouseX, mouseY, this.cat);
         int ty = cy + 134;
         UiDraw.chip(g, this.font, Component.translatable("retuzik.mood." + expr), cx, ty, mood);
-        List<FormattedCharSequence> now2 = this.font.split(Component.translatable("retuzik.ui.now", d.getString("activity")), 96);
+        List<FormattedCharSequence> now2 = this.font.split(Component.translatable("retuzik.ui.now", activity(d)), 96);
         for (int i = 0; i < Math.min(3, now2.size()); i++) g.drawString(this.font, now2.get(i), cx, ty + 16 + i * 10, UiDraw.DIM, false);
         if (d.getBoolean("offended")) UiDraw.chip(g, this.font, Component.translatable("retuzik.ui.offended"), cx, ty + 48, 0xFFC27BA0);
 
@@ -1073,10 +1080,10 @@ public class InteractionScreen extends Screen {
         // підказка «як дати річ»
         int hy = sy + 42;
         float pulse = 0.5f + 0.5f * Mth.sin(now / 400f);
-        UiDraw.card(g, bx, hy, 174, 22, UiDraw.alpha(0xFFFFD166, 0.12f), UiDraw.alpha(0xFFFFD166, 0.4f + 0.3f * pulse));
-        UiDraw.item(g, new ItemStack(Items.DROPPER), bx + 3, hy + 3, 1f);
-        List<FormattedCharSequence> hint = this.font.split(Component.translatable("retuzik.ui.give_hint"), 148);
-        for (int i = 0; i < Math.min(2, hint.size()); i++) {
+        UiDraw.card(g, bx, hy, 174, 30, UiDraw.alpha(0xFFFFD166, 0.12f), UiDraw.alpha(0xFFFFD166, 0.4f + 0.3f * pulse));
+        UiDraw.item(g, new ItemStack(Items.DROPPER), bx + 3, hy + 7, 1f);
+        List<FormattedCharSequence> hint = this.font.split(Component.translatable("retuzik.ui.give_hint"), 170);
+        for (int i = 0; i < Math.min(3, hint.size()); i++) {
             g.pose().pushPose();
             g.pose().translate(bx + 22, hy + 3 + i * 8, 0);
             g.pose().scale(0.85f, 0.85f, 1);
@@ -1084,7 +1091,7 @@ public class InteractionScreen extends Screen {
             g.pose().popPose();
         }
         // кнопка повного вікна (брати/класти речі)
-        this.actionButton(g, bx, cy + 132, 150, Component.translatable("retuzik.ui.open_backpack"), new ItemStack(Items.CHEST), accent, mouseX, mouseY, "openinv");
+        this.actionButton(g, bx, cy + 140, 150, Component.translatable("retuzik.ui.open_backpack"), new ItemStack(Items.CHEST), accent, mouseX, mouseY, "openinv");
     }
 
     private void equipSlot(GuiGraphics g, int x, int y, EquipmentSlot slot, Item ghost, int accent, int mouseX, int mouseY) {
@@ -1161,7 +1168,8 @@ public class InteractionScreen extends Screen {
                 UiDraw.item(g, journalIcon(type, e.getString("s")), lineX + 10 + ox, y + 1, 0.9375f);
                 Component text = Component.translatable("retuzik.journal." + type);
                 Component subj = subject(type, e.getString("s"));
-                if (subj != null) text = text.copy().append(": ").append(subj.copy().withColor(UiDraw.lighten(color, 0.4f) & 0xFFFFFF));
+                String base = text.getString();
+                if (subj != null) text = Component.literal(base.endsWith(":") ? base.substring(0, base.length() - 1) : base).append(": ").append(subj.copy().withColor(UiDraw.lighten(color, 0.4f) & 0xFFFFFF));
                 g.drawString(this.font, UiDraw.fit(this.font, text, cw - 70), lineX + 28 + ox, y + 5, UiDraw.FG, false);
                 if (hover) this.tooltip = this.font.split(text, 220);
             }

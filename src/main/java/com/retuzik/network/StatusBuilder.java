@@ -36,6 +36,7 @@ public final class StatusBuilder {
         t.putFloat("lonely", cat.mind().needs.loneliness);
         t.putString("expr", cat.getExpression().key());
         t.putString("activity", cat.brain().currentLabel());
+        t.putString("act", cat.brain().currentId() == null ? "none" : cat.brain().currentId());
         t.putString("order", cat.orderState().order.key());
         Relationship r = cat.mind().relationship(viewer);
         t.putFloat("trust", r.trust);

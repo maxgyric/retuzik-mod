@@ -225,5 +225,57 @@ def main():
         json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
         print(lang, len(d))
 
-if __name__ == '__main__':
+# ---- заняття (що він зараз робить)
+ACT = {'none': ('нічого', 'ничего', 'nothing'), 'idle': ('нічого не робить', 'ничего не делает', 'idling'),
+       'boss_evade': ('ухиляється від боса', 'уворачивается от босса', 'dodging the boss'), 'collect': ('збирає речі', 'собирает вещи', 'picking things up'),
+       'craft': ('майструє', 'мастерит', 'crafting'), 'deposit': ('складає речі в сундук', 'складывает вещи в сундук', 'storing items'),
+       'explore': ('досліджує околиці', 'исследует окрестности', 'exploring'), 'fight': ('бʼється', 'дерётся', 'fighting'),
+       'flee': ('тікає від небезпеки', 'убегает от опасности', 'running from danger'), 'follow': ('іде за тобою', 'идёт за тобой', 'following you'),
+       'food': ('шукає їжу', 'ищет еду', 'looking for food'), 'forage': ('збирає їжу', 'собирает еду', 'foraging'),
+       'home': ('іде додому', 'идёт домой', 'going home'), 'hunt': ('полює', 'охотится', 'hunting'),
+       'investigate': ('роздивляється щось цікаве', 'разглядывает что-то интересное', 'investigating something'),
+       'rest': ('відпочиває', 'отдыхает', 'resting'), 'shelter': ('ховається від дощу', 'прячется от дождя', 'sheltering from rain'),
+       'socialize': ('шукає компанії', 'ищет компании', 'looking for company'), 'stay': ('чекає на місці', 'ждёт на месте', 'waiting'),
+       'gather_wood': ('рубає дерево', 'рубит дерево', 'chopping wood'), 'gather_ore': ('добуває руду', 'добывает руду', 'mining ore')}
+for key, (uk, ru, en) in ACT.items(): k('retuzik.activity.' + key, uk, ru, en)
+
+# ---- англійські переклади ключів, що раніше були лише російською (uk/ru не чіпаємо)
+EN_ONLY = {
+ 'retuzik.stage.0': 'the very beginning', 'retuzik.stage.1': 'stone age', 'retuzik.stage.2': 'iron', 'retuzik.stage.3': 'diamonds and the Nether',
+ 'retuzik.stage.4': 'fortresses and netherite', 'retuzik.stage.5': 'the End', 'retuzik.stage.6': 'after the dragon',
+ 'retuzik.knowledge.items': 'Items', 'retuzik.knowledge.blocks': 'Blocks', 'retuzik.knowledge.mobs': 'Creatures', 'retuzik.knowledge.biomes': 'Biomes',
+ 'retuzik.knowledge.dimensions': 'Dimensions', 'retuzik.knowledge.structures': 'Structures', 'retuzik.knowledge.recipes': 'Recipes',
+ 'retuzik.knowledge.tools': 'Tools', 'retuzik.knowledge.weapons': 'Weapons', 'retuzik.knowledge.armor': 'Armor', 'retuzik.knowledge.food': 'Food',
+ 'retuzik.knowledge.potions': 'Potions', 'retuzik.knowledge.enchantments': 'Enchantments', 'retuzik.knowledge.resources': 'Resources',
+ 'retuzik.knowledge.mechanics': 'Game mechanics', 'retuzik.knowledge.dangers': 'Dangers', 'retuzik.knowledge.bosses': 'Bosses',
+ 'retuzik.knowledge.transport': 'Transport', 'retuzik.knowledge.farming': 'Farming', 'retuzik.knowledge.trade': 'Trade', 'retuzik.knowledge.exploration': 'Exploration',
+ 'retuzik.journal.met_player': 'Met you', 'retuzik.journal.fed': 'You fed me for the first time', 'retuzik.journal.petted': 'You petted me for the first time',
+ 'retuzik.journal.hurt': 'Got hurt for the first time', 'retuzik.journal.hurt_by_player': 'You hit me…', 'retuzik.journal.fled': 'Ran away from',
+ 'retuzik.journal.saw_mob': 'Saw a dangerous creature', 'retuzik.journal.saw_animal': 'Watched', 'retuzik.journal.ate_found_food': 'Found and ate',
+ 'retuzik.journal.thunder': 'Survived the first thunderstorm', 'retuzik.journal.player_returned': 'You came back', 'retuzik.journal.player_hurt': 'You got hurt',
+ 'retuzik.journal.teleported': 'Caught up with you from afar', 'retuzik.journal.found_rare': 'First saw', 'retuzik.journal.new_item': 'Got to know',
+ 'retuzik.journal.new_block': 'Noticed a block', 'retuzik.journal.new_creature': 'First met', 'retuzik.journal.visited_biome': 'First visited',
+ 'retuzik.journal.entered_dimension': 'First entered', 'retuzik.journal.found_structure': 'Found a structure', 'retuzik.journal.learned_mechanic': 'Understood how this works',
+ 'retuzik.journal.learned_recipe': 'Learned to make', 'retuzik.journal.learned_mob': 'Understood how this creature behaves', 'retuzik.journal.progress': 'We moved on',
+ 'retuzik.journal.met_boss': 'Met a boss', 'retuzik.journal.boss_defeated': 'We defeated a boss', 'retuzik.journal.raid': 'Survived a raid',
+ 'retuzik.journal.home_found': 'Found a home', 'retuzik.journal.slept_in_bed': 'First slept at home by the bed', 'retuzik.journal.killed_mob': 'First defeated',
+ 'retuzik.journal.chopped_tree': 'Chopped a tree', 'retuzik.journal.mined_ore': 'Mined ore', 'retuzik.journal.crafted': 'First made by himself',
+ 'retuzik.journal.hunted': 'First caught prey', 'retuzik.journal.skill_up': 'Got better at', 'retuzik.journal.near_death': 'Nearly died',
+ 'retuzik.journal.got_gift': 'Got a precious gift', 'retuzik.journal.order_done': 'Completed an order', 'retuzik.journal.refused': 'Refused an order',
+ 'retuzik.journal.ate_from_chest': 'Took food from the chest',
+ 'retuzik.boss.dragon': 'the Ender Dragon', 'retuzik.boss.wither': 'the Wither', 'retuzik.boss.elder_guardian': 'the Elder Guardian', 'retuzik.boss.warden': 'the Warden',
+ 'retuzik.mech.crafting': 'crafting', 'retuzik.mech.crafting_table': 'crafting table', 'retuzik.mech.smelting': 'smelting', 'retuzik.mech.mining': 'mining ore',
+ 'retuzik.mech.chopping': 'chopping trees', 'retuzik.mech.tool_tiers': 'which tools mine what', 'retuzik.mech.redstone': 'redstone', 'retuzik.mech.farming': 'farming',
+ 'retuzik.mech.trading': 'trading with villagers', 'retuzik.mech.fishing': 'fishing', 'retuzik.mech.breeding': 'breeding animals', 'retuzik.mech.bed': 'bed',
+ 'retuzik.mech.enchanting': 'enchanting', 'retuzik.mech.anvil': 'anvil', 'retuzik.mech.taming': 'taming', 'retuzik.mech.elytra_flight': 'elytra flight',
+ 'retuzik.mech.shield': 'shield', 'retuzik.mech.boat': 'boat', 'retuzik.mech.minecart': 'minecart', 'retuzik.mech.riding': 'riding', 'retuzik.mech.armor': 'armor'}
+
+def main2():
     main()
+    p = os.path.join(ROOT, 'en_us.json')
+    d = json.load(open(p, encoding='utf-8'), object_pairs_hook=collections.OrderedDict)
+    d.update(EN_ONLY)
+    json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+
+if __name__ == '__main__':
+    main2()

@@ -6027,6 +6027,24 @@
      ]
     },
     {
+     "name": "hand_r",
+     "pivot": [
+      -6,
+      13,
+      -1
+     ],
+     "parent": "arm_r"
+    },
+    {
+     "name": "hand_l",
+     "pivot": [
+      6,
+      13,
+      -1
+     ],
+     "parent": "arm_l"
+    },
+    {
      "name": "leg_r",
      "pivot": [
       -1.9,

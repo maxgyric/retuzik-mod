@@ -97,14 +97,16 @@ public final class SmokeTestDirector {
         ticksInWorld++;
         if (ticksInWorld < 80) return;
 
-        mc.options.hideGui = true;
         if (shotIndex < 0) {
+            mc.options.hideGui = true;
             spawnCat(mc);
             shotIndex = 0;
             applyShot(mc, SHOTS.get(0));
             return;
         }
         Shot cur = SHOTS.get(shotIndex);
+        // інтерфейс ховаємо, крім кадрів, де перевіряємо саме його (репліки внизу екрана)
+        mc.options.hideGui = cur.action() == null || !cur.action().startsWith("speak");
         placeCamera(mc, cur);
         if (cur.walk()) {
             mc.getSingleplayerServer().execute(() -> {
@@ -119,7 +121,9 @@ public final class SmokeTestDirector {
                 mc.getSingleplayerServer().execute(() -> {
                     if (mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat) {
                         if ("speak".equals(cur.action())) {
-                            cat.speak("Привет! Проверка букв: ёжик, щука, ъ. Здесь так интересно, всё квадратное!");
+                            cat.speak(net.minecraft.network.chat.Component.literal("Ого, это что, ")
+                                    .append(net.minecraft.world.item.Items.DIAMOND.getDescription())
+                                    .append("? Проверка букв: ёжик, щука, ъ. Здесь так интересно, всё квадратное!"));
                         } else {
                             cat.triggerAction(cur.action());
                         }

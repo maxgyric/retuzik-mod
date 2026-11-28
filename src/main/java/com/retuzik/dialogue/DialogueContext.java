@@ -1,6 +1,7 @@
 package com.retuzik.dialogue;
 
 import com.retuzik.entity.Expression;
+import com.retuzik.entity.RetuzikEntity;
 import com.retuzik.memory.Memory;
 import com.retuzik.mind.Mind;
 import com.retuzik.mind.Relationship;
@@ -8,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Знімок стану на момент вибору репліки: усе, від чого можуть залежати умови. */
 public record DialogueContext(
+        RetuzikEntity cat,
         Mind mind,
         Memory memory,
         Expression expression,
@@ -19,7 +21,8 @@ public record DialogueContext(
         boolean raining,
         boolean thundering,
         String dimension,
-        String biome) {
+        String biome,
+        SpeechArgs args) {
 
     public float trust() {
         return relationship == null ? 0.3f : relationship.trust;

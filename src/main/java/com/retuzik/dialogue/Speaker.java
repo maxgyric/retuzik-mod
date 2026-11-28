@@ -1,8 +1,11 @@
 package com.retuzik.dialogue;
 
+import com.retuzik.config.RetuzikConfig;
 import com.retuzik.entity.RetuzikEntity;
 import com.retuzik.memory.MemoryEvent;
 import com.retuzik.mind.Relationship;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
@@ -18,9 +21,9 @@ import java.util.Map;
  * Вирішує, ЧИ і ЩО сказати. Правила:
  *  - одночасно лише одна репліка; між репліками — пауза (залежить від довжини фрази);
  *  - у кожної категорії свій кулдаун, щоб не повторювати одне й те саме;
- *  - останні 60 реплік не повторюються;
- *  - «балачки без приводу» часто пропускаються (мовчазність залежить від товариськості);
- *  - термінові реакції (біль, страх) можуть перебити паузу.
+ *  - останні 80 реплік не повторюються;
+ *  - «балачки без приводу» часто пропускаються (мовчазність залежить від товариськості й налаштувань);
+ *  - термінові реакції (біль, страх, великі відкриття) можуть перебити паузу.
  */
 public final class Speaker {
     public enum Priority {
@@ -35,21 +38,30 @@ public final class Speaker {
         }
     }
 
-    private static final int RECENT_CAP = 60;
+    private static final int RECENT_CAP = 80;
 
     private final RetuzikEntity cat;
     private long lastSaid = -10000;
     private long quietUntil;
     private final Map<String, Long> cooldownUntil = new HashMap<>();
     private final Deque<String> recentLines = new ArrayDeque<>();
+    /** Остання сказана категорія (для тестів і /retuzik info). */
+    @Nullable
+    public String lastCategory;
 
     public Speaker(RetuzikEntity cat) {
         this.cat = cat;
     }
 
-    /** Спробувати категорії по черзі (від найконкретнішої до загальної). */
     public boolean say(Priority pr, String... categories) {
+        return this.say(pr, SpeechArgs.NONE, categories);
+    }
+
+    /** Спробувати категорії по черзі (від найконкретнішої до загальної). */
+    public boolean say(Priority pr, SpeechArgs args, String... categories) {
         long now = this.cat.level().getGameTime();
+        double chat = RetuzikConfig.num(RetuzikConfig.CHATTINESS, 1.0);
+        if (chat <= 0.001 && pr != Priority.URGENT) return false;
         if (pr == Priority.URGENT) {
             if (now - this.lastSaid < pr.minGap) return false;
         } else if (now < this.quietUntil) {
@@ -57,36 +69,45 @@ public final class Speaker {
         }
         if (pr == Priority.CHATTER) {
             float soc = this.cat.mind().personality().sociability;
-            if (this.cat.getRandom().nextFloat() < 0.5f - 0.3f * soc) {
+            float skip = (float) ((0.5f - 0.3f * soc) / Math.max(0.25, chat));
+            if (this.cat.getRandom().nextFloat() < skip) {
                 this.quietUntil = now + 600; // цього разу помовчить
                 return false;
             }
         }
-        DialogueContext ctx = this.context();
+        DialogueContext ctx = this.context(args);
         for (String cat : categories) {
             if (cat == null) continue;
             if (this.cooldownUntil.getOrDefault(cat, 0L) > now) continue;
-            DialogueLine line = this.pick(cat, ctx);
+            DialogueLine line = this.pick(cat, ctx, args);
             if (line == null) continue;
-            String text = this.fill(line.text(), ctx);
+            Component text = this.fill(line.text(), ctx, args);
             this.cat.speak(text);
             this.remember(line.text());
             this.cooldownUntil.put(cat, now + pr.categoryCooldown);
             this.lastSaid = now;
-            this.quietUntil = now + pr.minGap + text.length() * 2L;
+            this.lastCategory = cat;
+            long gap = (long) ((pr.minGap + text.getString().length() * 2L) / Math.max(0.5, chat));
+            this.quietUntil = now + gap;
             return true;
         }
         return false;
     }
 
+    /** Чи може зараз сказати щось звичайне (щоб не планувати реакції, які все одно не прозвучать). */
+    public boolean isQuiet() {
+        return this.cat.level().getGameTime() < this.quietUntil;
+    }
+
     @Nullable
-    private DialogueLine pick(String category, DialogueContext ctx) {
+    private DialogueLine pick(String category, DialogueContext ctx, SpeechArgs args) {
         List<DialogueLine> all = DialogueLibrary.get(category);
         if (all.isEmpty()) return null;
         List<DialogueLine> ok = new ArrayList<>();
         float total = 0;
         for (DialogueLine l : all) {
             if (this.recentLines.contains(l.text()) || !l.when().test(ctx)) continue;
+            if (!hasSlots(l, args)) continue;
             ok.add(l);
             total += l.weight();
         }
@@ -100,29 +121,60 @@ public final class Speaker {
         return ok.get(ok.size() - 1);
     }
 
+    private static boolean hasSlots(DialogueLine l, SpeechArgs args) {
+        for (String s : l.slots()) {
+            if (args.get(s) == null) return false;
+        }
+        return true;
+    }
+
     private void remember(String text) {
         this.recentLines.addFirst(text);
         while (this.recentLines.size() > RECENT_CAP) this.recentLines.removeLast();
     }
 
-    private String fill(String text, DialogueContext ctx) {
+    /** Текст репліки → Component: прості підстановки — текстом, назви з гри — перекладними частинами. */
+    private Component fill(String text, DialogueContext ctx, SpeechArgs args) {
         String s = text;
-        if (s.indexOf('{') < 0) return s;
+        if (s.indexOf('{') < 0) return Component.literal(s);
         s = s.replace("{player}", ctx.playerName() != null ? ctx.playerName() : "друг");
         s = s.replace("{fed}", String.valueOf(ctx.memory().count(MemoryEvent.FED)));
         s = s.replace("{petted}", String.valueOf(ctx.memory().count(MemoryEvent.PETTED)));
         s = s.replace("{days}", String.valueOf(Math.max(1, ctx.gameTime() / 24000)));
-        return s;
+        MutableComponent out = Component.empty();
+        int i = 0;
+        while (i < s.length()) {
+            int open = s.indexOf('{', i);
+            int close = open < 0 ? -1 : s.indexOf('}', open);
+            if (open < 0 || close < 0) {
+                out.append(s.substring(i));
+                break;
+            }
+            String key = s.substring(open + 1, close);
+            Component part = DialogueLine.COMPONENT_SLOTS.contains(key) ? args.get(key) : null;
+            if (part == null) {
+                out.append(s.substring(i, close + 1));
+            } else {
+                if (open > i) out.append(s.substring(i, open));
+                out.append(part);
+            }
+            i = close + 1;
+        }
+        return out;
     }
 
     public DialogueContext context() {
+        return this.context(SpeechArgs.NONE);
+    }
+
+    public DialogueContext context(SpeechArgs args) {
         var perc = this.cat.brain().perception;
         Player p = perc.player;
         Relationship rel = p != null ? this.cat.mind().relationship(p) : null;
         var level = this.cat.level();
         String biome = level.getBiome(this.cat.blockPosition()).unwrapKey().map(k -> k.location().getPath()).orElse("");
-        return new DialogueContext(this.cat.mind(), this.cat.memory(), this.cat.getExpression(), rel,
+        return new DialogueContext(this.cat, this.cat.mind(), this.cat.memory(), this.cat.getExpression(), rel,
                 p != null ? p.getName().getString() : null, level.getGameTime(), level.getDayTime(),
-                perc.night, perc.raining, perc.thundering, level.dimension().location().getPath(), biome);
+                perc.night, perc.raining, perc.thundering, level.dimension().location().getPath(), biome, args);
     }
 }

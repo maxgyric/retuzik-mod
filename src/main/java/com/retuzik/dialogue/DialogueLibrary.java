@@ -61,12 +61,12 @@ public final class DialogueLibrary extends SimpleJsonResourceReloadListener {
                 for (JsonElement e : cat.getValue().getAsJsonArray()) {
                     try {
                         if (e.isJsonPrimitive()) {
-                            list.add(new DialogueLine(e.getAsString(), 1f, Condition.ALWAYS));
+                            list.add(DialogueLine.of(e.getAsString(), 1f, Condition.ALWAYS));
                         } else {
                             JsonObject o = e.getAsJsonObject();
                             float w = o.has("weight") ? o.get("weight").getAsFloat() : 1f;
                             Condition c = o.has("when") ? Condition.parse(o.getAsJsonObject("when")) : Condition.ALWAYS;
-                            list.add(new DialogueLine(o.get("text").getAsString(), w, c));
+                            list.add(DialogueLine.of(o.get("text").getAsString(), w, c));
                         }
                     } catch (RuntimeException ex) {
                         RetuzikMod.LOGGER.warn("[Retuzik] пропускаю зіпсовану репліку в категорії {}: {}", cat.getKey(), ex.toString());

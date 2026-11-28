@@ -46,12 +46,12 @@ public final class FaceAnimator {
         Expression expr = cat.getExpression();
         smoothTowards(f, expr, dt);
 
-        // ---- службова кістка: анімації можуть примружити очі / відкрити рот / змінити зіниці
-        float ctrlClose = 0, ctrlMouth = 0, ctrlPupil = 0;
+        // ---- службова кістка: анімації можуть примружити очі / змінити зіниці.
+        // Рот анімації НЕ відкривають (і під час їжі теж) — лише вираз мордочки.
+        float ctrlClose = 0, ctrlPupil = 0;
         GeoBone ctrl = bones.getBone("ctrl_face");
         if (ctrl != null) {
             ctrlClose = Mth.clamp(ctrl.getPosX(), 0, 1);
-            ctrlMouth = Mth.clamp(ctrl.getPosY(), 0, 1);
             ctrlPupil = Mth.clamp(ctrl.getPosZ(), -1, 1);
         }
 
@@ -140,7 +140,7 @@ public final class FaceAnimator {
         // ---- рот
         GeoBone mouth = bones.getBone("mouth");
         if (mouth != null) {
-            float m = Math.max(f.mouth, ctrlMouth);
+            float m = f.mouth;
             mouth.setHidden(m < 0.02f);
             mouth.setScaleY(Math.max(0.001f, m));
         }

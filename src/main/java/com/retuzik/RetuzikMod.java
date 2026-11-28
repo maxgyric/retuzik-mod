@@ -21,6 +21,7 @@ public final class RetuzikMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public RetuzikMod(IEventBus modBus, ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, com.retuzik.config.RetuzikConfig.SPEC);
         ModEntities.ENTITIES.register(modBus);
         ModItems.ITEMS.register(modBus);
 

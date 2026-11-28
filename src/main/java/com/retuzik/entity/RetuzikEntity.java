@@ -64,8 +64,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Byte> DATA_EXPRESSION =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.BYTE);
     /** Поточна репліка і її номер (номер змінюється з кожною новою фразою — так клієнт бачить «нову»). */
-    private static final EntityDataAccessor<String> DATA_SPEECH =
-            SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Component> DATA_SPEECH =
+            SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.COMPONENT);
     private static final EntityDataAccessor<Integer> DATA_SPEECH_ID =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.INT);
 
@@ -97,9 +97,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private float lastPlayerHealth = -1;
 
     /** Клієнт: яку репліку зараз показуємо й відколи. */
-    public int clientSpeechId;
-    public long clientSpeechStart;
-    public String clientSpeech = "";
+    public int clientSpeechId = -1;
+    public long clientSpeechStart = -1;
+    public Component clientSpeech = Component.empty();
     private Vec3 lastSecondPos = Vec3.ZERO;
     private int regenTimer;
     private int petCooldown;
@@ -159,25 +159,41 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     }
 
     // ------------------------------------------------------------ мовлення
-    /** Показати репліку над головою (сервер). */
-    public void speak(String text) {
-        String t = text.length() > 140 ? text.substring(0, 139) + "…" : text;
+    /** Сказати репліку (сервер). Показується внизу екрана гравців поруч. */
+    public void speak(Component text) {
+        Component t = text;
+        String plain = t.getString();
+        if (plain.length() > 160) t = Component.literal(plain.substring(0, 159) + "…");
         this.entityData.set(DATA_SPEECH, t);
         this.entityData.set(DATA_SPEECH_ID, this.entityData.get(DATA_SPEECH_ID) + 1);
         if (this.speechToChat && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-            Component msg = Component.literal("<" + this.getName().getString() + "> " + t);
+            Component msg = Component.literal("<").append(this.getName()).append("> ").append(t);
             for (var pl : sl.players()) {
                 if (pl.distanceToSqr(this) < 32 * 32) pl.sendSystemMessage(msg);
             }
         }
     }
 
-    public String getSpeech() {
+    public void speak(String text) {
+        this.speak(Component.literal(text));
+    }
+
+    public Component getSpeech() {
         return this.entityData.get(DATA_SPEECH);
     }
 
     public int getSpeechId() {
         return this.entityData.get(DATA_SPEECH_ID);
+    }
+
+    /** Клієнт: помітити нову репліку. Те, що кіт «сказав» до нашої появи поруч, не показуємо. */
+    public void updateClientSpeech(long now) {
+        int id = this.getSpeechId();
+        if (id == this.clientSpeechId) return;
+        boolean firstLook = this.clientSpeechId < 0;
+        this.clientSpeechId = id;
+        this.clientSpeech = this.getSpeech();
+        this.clientSpeechStart = firstLook || id == 0 ? -1 : now;
     }
 
     public void setSpeechToChat(boolean on) {
@@ -260,7 +276,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_EXPRESSION, (byte) Expression.NEUTRAL.ordinal());
-        builder.define(DATA_SPEECH, "");
+        builder.define(DATA_SPEECH, Component.empty());
         builder.define(DATA_SPEECH_ID, 0);
     }
 

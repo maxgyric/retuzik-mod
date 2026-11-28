@@ -47,8 +47,8 @@ public final class DialogueGameTests {
             cat.interact(p, InteractionHand.MAIN_HAND);
             h.assertTrue(cat.mind().needs.hunger < 0.5f, "Не поїв: голод " + cat.mind().needs.hunger);
             h.assertTrue(cat.memory().count(MemoryEvent.FED) == 1, "Не запамʼятав годування");
-            h.assertTrue(!cat.getSpeech().isEmpty(), "Нічого не сказав");
-            RetuzikMod.LOGGER.info("[Retuzik test] сказав після їжі: {}", cat.getSpeech());
+            h.assertTrue(!cat.getSpeech().getString().isEmpty(), "Нічого не сказав");
+            RetuzikMod.LOGGER.info("[Retuzik test] сказав після їжі: {}", cat.getSpeech().getString());
             h.assertTrue(p.getMainHandItem().getCount() == 2, "Їжа не забралася з руки");
             h.succeed();
         });

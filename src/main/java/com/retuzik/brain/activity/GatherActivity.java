@@ -508,6 +508,12 @@ public class GatherActivity extends Activity {
         return true;
     }
 
+    /** Для автотестів: стан роботи. */
+    public String debug(Brain b) {
+        return "черга " + this.queue + ", тунель " + this.tunnel + "/" + this.tunnelSteps + ", стати " + this.stand + ", прорубує " + this.clearing
+                + ", ламає " + b.cat.breaker().target() + ", кіт " + b.cat.blockPosition() + ", зроблено " + this.done + ", застряг " + this.stuckTicks;
+    }
+
     /** Чи вміє залізти вище (підставляючи блоки) — «Ціле дерево» або «Підставка». */
     private boolean canClimbTree(Brain b) {
         return com.retuzik.skill.SkillEffects.has(b.cat, Skill.GATHERING, "whole_tree") || b.cat.skills().level(Skill.BUILDING) >= 1;

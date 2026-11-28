@@ -119,7 +119,8 @@ public final class AutonomyGameTests {
         order(cat, Order.GATHER_WOOD);
         within(h, "chopsWholeTrunkInLeaves", 1800, () -> cat.inventory().count(s -> s.is(Items.OAK_LOG)) >= 5,
                 () -> "Порубав не весь стовбур: колод " + cat.inventory().count(s -> s.is(Items.OAK_LOG)) + ", заняття "
-                        + cat.brain().currentLabel() + ", причина " + cat.recentFailure() + ", рух " + cat.movement().status());
+                        + cat.brain().currentLabel() + ", причина " + cat.recentFailure() + ", рух " + cat.movement().status()
+                        + ", стан " + cat.brain().currentDebug() + ", база " + h.absolutePos(at(8, 1, 10)));
     }
 
     /** «Збудуй стіну»: ставить блоки з рюкзака перед тобою. */

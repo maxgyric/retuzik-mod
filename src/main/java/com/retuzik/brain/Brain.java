@@ -167,6 +167,10 @@ public final class Brain {
         this.switchTo(null, 0);
     }
 
+    public String currentDebug() {
+        return this.current instanceof GatherActivity g ? g.debug(this) : this.currentLabel();
+    }
+
     public String currentLabel() {
         return this.current == null ? "нічого" : this.current.label;
     }

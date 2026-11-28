@@ -54,7 +54,13 @@ public class RetuzikRenderer extends GeoEntityRenderer<RetuzikEntity> {
             // Простір GeckoLib = простір ванільної моделі після scale(-1,-1,1), тобто поворот на 180° навколо Z.
             // Повертаємо його й далі робимо рівно те саме, що ванільний ItemInHandLayer від плеча.
             boolean left = "hand_l".equals(bone.getName());
-            ps.mulPose(Axis.ZP.rotationDegrees(180f));
+            int v = com.retuzik.client.SmokeTestDirector.heldVariant(cat);
+            switch (v) {
+                case 1 -> {}
+                case 2 -> ps.mulPose(Axis.XP.rotationDegrees(180f));
+                case 3 -> ps.mulPose(Axis.YP.rotationDegrees(180f));
+                default -> ps.mulPose(Axis.ZP.rotationDegrees(180f));
+            }
             ps.mulPose(Axis.XP.rotationDegrees(-90f));
             ps.mulPose(Axis.YP.rotationDegrees(180f));
             ps.translate((left ? -1 : 1) / 16f, 0.125f, -0.625f);

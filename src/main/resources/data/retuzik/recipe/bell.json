@@ -1,0 +1,3 @@
+{"type": "minecraft:crafting_shapeless", "category": "misc",
+ "ingredients": [{"item": "minecraft:gold_ingot"}, {"item": "minecraft:string"}],
+ "result": {"id": "retuzik:bell", "count": 1}}

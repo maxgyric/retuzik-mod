@@ -601,5 +601,9 @@
   "retuzik.ui.prio.explore": "Исследование",
   "retuzik.ui.prio.explore.tip": "Исследовать, разглядывать, заниматься своими планами.",
   "retuzik.ui.prio.social": "Компания",
-  "retuzik.ui.prio.social.tip": "Быть рядом с тобой, искать компании."
+  "retuzik.ui.prio.social.tip": "Быть рядом с тобой, искать компании.",
+  "item.retuzik.bell": "Колокольчик Ретузика",
+  "item.retuzik.bell.tip": "ПКМ — позвать Ретузика к себе",
+  "retuzik.bell.far": "Ретузик далеко — сейчас прибежит…",
+  "retuzik.bell.none": "Ретузик тебя ещё не знает"
 }

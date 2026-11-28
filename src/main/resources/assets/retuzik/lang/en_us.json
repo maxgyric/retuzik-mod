@@ -601,5 +601,9 @@
   "retuzik.ui.prio.explore": "Exploring",
   "retuzik.ui.prio.explore.tip": "Explore, investigate, own plans.",
   "retuzik.ui.prio.social": "Company",
-  "retuzik.ui.prio.social.tip": "Stay near you, seek company."
+  "retuzik.ui.prio.social.tip": "Stay near you, seek company.",
+  "item.retuzik.bell": "Retuzik's Bell",
+  "item.retuzik.bell.tip": "Right-click to call Retuzik",
+  "retuzik.bell.far": "Retuzik is far away — on his way…",
+  "retuzik.bell.none": "Retuzik doesn't know you yet"
 }

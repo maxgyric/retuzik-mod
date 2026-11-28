@@ -72,6 +72,7 @@ public final class RetuzikEvents {
         bus.addListener(RetuzikEvents::onChangedDimension);
         bus.addListener(LostPlayerTracker::tick);
         bus.addListener(RetuzikEvents::onJoinLevel);
+        bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> giveBellOnce(e.getEntity()));
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer sp) LostPlayerTracker.onRespawn(sp);
         });
@@ -168,6 +169,17 @@ public final class RetuzikEvents {
      * якщо вони ворожі (Enemy або категорія MONSTER) і користуються звичайними цілями (goals).
      * Нейтральних (ендермен, зомбі-піглін) не чіпаємо — вони нападають лише коли їх розізлити.
      */
+    /** Дзвіночок — одразу при першому вході у світ. */
+    private static void giveBellOnce(Player p) {
+        if (p.level().isClientSide) return;
+        var root = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (root.getBoolean("RetuzikBellGiven")) return;
+        root.putBoolean("RetuzikBellGiven", true);
+        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, root);
+        var bell = new net.minecraft.world.item.ItemStack(com.retuzik.registry.ModBlocks.BELL.get());
+        if (!p.getInventory().add(bell)) p.drop(bell, false);
+    }
+
     private static void onJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if (e.getLevel().isClientSide() || !(e.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob)) return;
         if (mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss && e.getLevel() instanceof ServerLevel sl) {

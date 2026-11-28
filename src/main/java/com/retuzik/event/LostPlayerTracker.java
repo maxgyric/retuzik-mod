@@ -70,6 +70,43 @@ public final class LostPlayerTracker {
         }
     }
 
+    /** Запамʼятати, де кіт був востаннє (для дзвіночка, коли його ділянку вивантажено). */
+    public static void rememberCat(net.minecraft.world.entity.player.Player p, RetuzikEntity cat) {
+        var root = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        var cats = root.getCompound("RetuzikCats");
+        var t = new net.minecraft.nbt.CompoundTag();
+        t.putString("dim", cat.level().dimension().location().toString());
+        t.putLong("pos", cat.blockPosition().asLong());
+        cats.put(cat.getUUID().toString(), t);
+        root.put("RetuzikCats", cats);
+        p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, root);
+    }
+
+    /** Дзвіночок, а кота не видно: підвантажити його місце й привести. @return скільки котів шукаємо */
+    public static int fetchKnown(ServerPlayer p) {
+        var cats = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getCompound("RetuzikCats");
+        long now = p.server.overworld().getGameTime();
+        int n = 0;
+        for (String key : cats.getAllKeys()) {
+            var t = cats.getCompound(key);
+            var rl = net.minecraft.resources.ResourceLocation.tryParse(t.getString("dim"));
+            if (rl == null) continue;
+            UUID id;
+            try {
+                id = UUID.fromString(key);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, rl);
+            LOST.removeIf(l -> l.cat.equals(id));
+            Lost l = new Lost(id, p.getUUID(), dim, BlockPos.of(t.getLong("pos")), now, false);
+            l.phase = Phase.FETCH;
+            LOST.add(l);
+            n++;
+        }
+        return n;
+    }
+
     public static void onRespawn(ServerPlayer p) {
         long now = p.server.overworld().getGameTime();
         for (Lost l : LOST) if (l.player.equals(p.getUUID())) l.respawnedAt = now;

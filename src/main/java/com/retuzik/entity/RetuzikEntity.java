@@ -680,7 +680,79 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     /** Звук настрою (поки без аудіофайлів — тихо; див. ModSounds). */
     public void playVoice(@Nullable com.retuzik.registry.ModSounds.Kind kind) {
         if (kind == null || this.level().isClientSide || !this.settings.sounds) return;
-        this.playSound(com.retuzik.registry.ModSounds.get(kind), 0.8f, 0.9f + this.getRandom().nextFloat() * 0.2f);
+        long now = this.level().getGameTime();
+        // нявкає не на кожне слово: спокійні звуки — не частіше ніж раз на ~8 с
+        boolean calm = kind == com.retuzik.registry.ModSounds.Kind.MEOW || kind == com.retuzik.registry.ModSounds.Kind.CONTENT;
+        if (now - this.lastVoiceAt < (calm ? 160 : 30)) return;
+        this.lastVoiceAt = now;
+        // тон від настрою: радість — вище, сум і втома — нижче, страх — тонше
+        var em = this.mind.emotions;
+        float pitch = 1f + 0.14f * em.get(com.retuzik.mind.Emotion.JOY) - 0.14f * em.get(com.retuzik.mind.Emotion.SADNESS)
+                + 0.1f * em.get(com.retuzik.mind.Emotion.FEAR) - 0.08f * this.mind.needs.fatigue
+                + (this.getRandom().nextFloat() - 0.5f) * 0.08f;
+        this.playSound(com.retuzik.registry.ModSounds.get(kind), kind == com.retuzik.registry.ModSounds.Kind.SLEEP ? 0.5f : 0.9f,
+                net.minecraft.util.Mth.clamp(pitch, 0.75f, 1.3f));
+    }
+
+    private long lastVoiceAt = -1000;
+
+    /** Дзвіночок: прибігти до гравця (поруч) або зʼявитися біля нього (далеко / інший вимір). */
+    public void callByBell(Player player) {
+        if (this.isDeadOrDying()) return;
+        if (this.faintTicks > 0) {
+            this.faintTicks = 1;
+        }
+        this.brain.stopAll();
+        if (this.isPassenger()) this.stopRiding();
+        boolean far = this.level() != player.level() || this.distanceToSqr(player) > 48 * 48;
+        if (far) {
+            var to = player.position().add(player.getLookAngle().multiply(-1.5, 0, -1.5));
+            if (this.level() == player.level()) {
+                this.teleportTo(to.x, player.getY(), to.z);
+            } else {
+                this.changeDimension(new net.minecraft.world.level.portal.DimensionTransition((net.minecraft.server.level.ServerLevel) player.level(), new net.minecraft.world.phys.Vec3(to.x, player.getY(), to.z),
+                        net.minecraft.world.phys.Vec3.ZERO, this.getYRot(), 0f, net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+                return;
+            }
+        }
+        this.orderState.set(com.retuzik.order.Order.COME, player.getUUID(), this.level().getGameTime(), null);
+        this.mind.relationship(player).addAttachment(0.002f);
+        this.speaker.say(Speaker.Priority.REPLY, this.mind.isOffended() ? "bell.offended" : null, far ? "bell.far" : null, "bell.come");
+    }
+
+    /** У човен — лише до гравця (порожній човен не «ловить» Ретузіка). */
+    @Override
+    protected boolean canRide(net.minecraft.world.entity.Entity vehicle) {
+        if (vehicle instanceof net.minecraft.world.entity.vehicle.Boat b) {
+            return b.getPassengers().stream().anyMatch(p -> p instanceof Player) && super.canRide(vehicle);
+        }
+        return super.canRide(vehicle);
+    }
+
+    /** Сісти в човен до гравця / вийти, коли гравець вийшов. */
+    private void tickBoat() {
+        var perc = this.brain.perception;
+        if (this.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat boat) {
+            boolean withPlayer = boat.getPassengers().stream().anyMatch(p -> p instanceof Player);
+            if (!withPlayer || this.orderState.is(com.retuzik.order.Order.STAY) || this.isIncapacitated()) {
+                this.stopRiding();
+                this.speaker.say(Speaker.Priority.CHATTER, "boat.leave");
+            }
+            return;
+        }
+        Player p = perc.player;
+        if (p == null || !(p.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat boat) || this.isIncapacitated()) return;
+        if (this.distanceToSqr(boat) > 7 * 7) return;
+        if (this.orderState.is(com.retuzik.order.Order.STAY) || this.orderState.is(com.retuzik.order.Order.HOME)
+                || this.orderState.is(com.retuzik.order.Order.GUARD_HOME)) return;
+        int max = boat instanceof net.minecraft.world.entity.vehicle.ChestBoat ? 1 : 2;
+        if (boat.getPassengers().size() >= max) return;
+        if (this.startRiding(boat)) {
+            this.brain.stopAll();
+            this.getNavigation().stop();
+            boolean first = this.memory.record(MemoryEvent.TELEPORTED, "boat", this.level().getGameTime(), true);
+            this.speaker.say(Speaker.Priority.NORMAL, first ? "boat.first" : null, "boat.board");
+        }
     }
 
     public ItemStack getCarried() {
@@ -823,6 +895,26 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Nullable
     public String recentFailure() {
         return this.level().getGameTime() - this.lastFailureAt < 2400 ? this.lastFailure : null;
+    }
+
+    /**
+     * Плавання як у гравця: на поверхні тримається, гребе й рухається з нормальною швидкістю
+     * (а не «на шифті»); під водою — пливе вперед-униз до цілі. Коли боїться води (Плавання 0),
+     * лише випливає на поверхню й прямує до берега.
+     */
+    private void tickSwim() {
+        if (!this.isInWater() || this.isPassenger() || this.isIncapacitated()) return;
+        var nav = this.getNavigation();
+        var path = nav.getPath();
+        if (path == null || path.isDone()) return;
+        var next = path.getNextEntityPos(this);
+        var dir = next.subtract(this.position());
+        double horiz = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
+        if (horiz < 0.2) return;
+        double speed = 0.018 + 0.004 * this.skills.level(com.retuzik.skill.Skill.SWIMMING);
+        var v = this.getDeltaMovement();
+        double up = dir.y > 0.3 ? 0.03 : (dir.y < -0.6 && com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.SWIMMING, "swimmer") ? -0.02 : 0);
+        this.setDeltaMovement(v.add(dir.x / horiz * speed, up, dir.z / horiz * speed));
     }
 
     /** Присісти на мить (подив) або «попружинити» (радість, як гравці на Shift). */
@@ -1002,6 +1094,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (this.mind.dozing && this.faintTicks == 0 && !"sleep".equals(act)) this.mind.dozing = false;
         if (this.mind.dozing && this.tickCount % 90 == 0) this.playVoice(com.retuzik.registry.ModSounds.Kind.SLEEP);
         this.tickCrouch();
+        if (this.tickCount % 10 == 3) this.tickBoat();
+        if (this.tickCount % 200 == 11 && this.brain.perception.player != null && this.brain.perception.playerDist < 32
+                && this.mind.relationshipOrNull(this.brain.perception.player.getUUID()) != null) {
+            com.retuzik.event.LostPlayerTracker.rememberCat(this.brain.perception.player, this);
+        }
+        this.tickSwim();
         if (--this.bedScanIn <= 0) {
             this.bedScanIn = 200;
             this.scanForCatBed();
@@ -1248,7 +1346,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.crouchTicks--;
             crouch = true;
         }
-        if (this.crouchHold || this.isInWater()) crouch = true;
+        if (this.crouchHold) crouch = true;
         if (this.getPosture() != POSTURE_STAND || this.isIncapacitated()) crouch = false;
         var want = crouch ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
         if (this.getPose() != want && (this.getPose() == net.minecraft.world.entity.Pose.STANDING

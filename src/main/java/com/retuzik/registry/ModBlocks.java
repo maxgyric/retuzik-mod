@@ -20,6 +20,9 @@ public final class ModBlocks {
 
     public static final DeferredItem<BlockItem> CAT_BED_ITEM = ModItems.ITEMS.registerSimpleBlockItem("cat_bed", CAT_BED);
 
+    public static final DeferredItem<com.retuzik.item.CatBellItem> BELL = ModItems.ITEMS.register("bell",
+            () -> new com.retuzik.item.CatBellItem(new Item.Properties().stacksTo(1)));
+
     private ModBlocks() {}
 
     /** Тягнемо клас, щоб предмет зареєструвався разом із ModItems. */

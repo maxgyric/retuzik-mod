@@ -311,7 +311,38 @@ public final class FaceAnimator {
             armL.setRotZ(armL.getRotZ() - 0.35f * f.yawn);
             if (head != null) head.setRotX(head.getRotX() + 0.35f * f.yawn);
         }
-        if (cat.onGround() || cat.isInWater() || cat.isPassenger()) return;
+        if (cat.isPassenger()) {
+            // сидить у човні: ноги вперед, як гравець
+            if (legR != null) {
+                legR.setRotX(1.41f);
+                legR.setRotY(-0.31f);
+            }
+            if (legL != null) {
+                legL.setRotX(1.41f);
+                legL.setRotY(0.31f);
+            }
+            return;
+        }
+        if (cat.isInWater()) {
+            // гребе лапами; під водою в русі — лягає горизонтально, як гравець, що пливе
+            float t = (float) (net.minecraft.Util.getMillis() / 1000.0);
+            double moved = Math.sqrt(Math.pow(cat.getX() - cat.xo, 2) + Math.pow(cat.getZ() - cat.zo, 2));
+            float k = (float) Math.min(1, moved * 8 + 0.35);
+            armR.setRotX(0.9f + Mth.sin(t * 7f) * 0.9f * k);
+            armL.setRotX(0.9f + Mth.sin(t * 7f + Mth.PI) * 0.9f * k);
+            armR.setRotZ(0.35f);
+            armL.setRotZ(-0.35f);
+            if (legR != null) legR.setRotX(Mth.sin(t * 9f) * 0.5f * k);
+            if (legL != null) legL.setRotX(Mth.sin(t * 9f + Mth.PI) * 0.5f * k);
+            GeoBone root = bones.getBone("root");
+            if (root != null && cat.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && moved > 0.03) {
+                root.setRotX(-1.25f);
+                root.setPosY(6f);
+                if (head != null) head.setRotX(head.getRotX() + 1.0f);
+            }
+            return;
+        }
+        if (cat.onGround()) return;
         double dy = cat.getY() - cat.yo;
         if (dy < -0.2) {
             // падає — розкинув лапи

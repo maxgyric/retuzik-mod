@@ -361,4 +361,35 @@ public final class WorkGameTests {
                 "Хліб мав обʼєднатися: " + cat.inventory().storage.getItem(1));
         h.succeed();
     }
+
+    /** Дзвіночок: поруч — «Підійди»; далеко — зʼявляється біля гравця. Порожній човен його не «ловить». */
+    @GameTest(template = "arena16", timeoutTicks = 30)
+    public static void bellCallsCatAndBoatRules(GameTestHelper h) {
+        RetuzikEntity cat = cat(h, at(3, 1, 3));
+        var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        p.moveTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(12.5, 2, 12.5)));
+        cat.mind().relationship(p);
+        order(cat, Order.STAY);
+        cat.callByBell(p);
+        h.assertTrue(cat.orderState().is(Order.COME), "Після дзвіночка мав іти до гравця, а доручення " + cat.orderState().order);
+        p.moveTo(p.getX() + 80, p.getY(), p.getZ());
+        cat.callByBell(p);
+        h.assertTrue(cat.distanceTo(p) < 4, "Далекий кіт не зʼявився біля гравця: " + cat.distanceTo(p));
+        var boat = EntityType.OAK_BOAT.create(h.getLevel());
+        boat.moveTo(cat.getX() + 1, cat.getY(), cat.getZ());
+        h.getLevel().addFreshEntity(boat);
+        h.assertFalse(cat.startRiding(boat), "Сів у порожній човен без гравця");
+        h.succeed();
+    }
+
+    /** Вода не гальмує його, як звичайного моба. */
+    @GameTest(template = "floor5", timeoutTicks = 40)
+    public static void swimsAtNormalSpeed(GameTestHelper h) {
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
+        h.runAfterDelay(25, () -> {
+            var a = cat.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.WATER_MOVEMENT_EFFICIENCY);
+            h.assertTrue(a != null && a.getValue() >= 0.3, "Опір води як у моба: " + (a == null ? "нема атрибута" : a.getValue()));
+            h.succeed();
+        });
+    }
 }

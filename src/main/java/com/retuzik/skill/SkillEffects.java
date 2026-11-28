@@ -53,7 +53,9 @@ public final class SkillEffects {
         boolean floats = has(cat, Skill.SWIMMING, "floats");
         cat.setPathfindingMalus(PathType.WATER, has(cat, Skill.SWIMMING, "swimmer") ? 1.0f : floats ? 5.0f : 16.0f);
         cat.setPathfindingMalus(PathType.WATER_BORDER, floats ? 1.0f : 4.0f);
-        modifier(cat.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY), DOLPHIN, has(cat, Skill.SWIMMING, "dolphin") ? 0.5 : 0);
+        // вода гальмує його, як гравця, а не як моба: базово +0.35, з рівнем — більше, «Дельфін» — майже без опору
+        modifier(cat.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY), DOLPHIN,
+                Math.min(1.0, 0.35 + 0.04 * cat.skills().level(Skill.SWIMMING) + (has(cat, Skill.SWIMMING, "dolphin") ? 0.4 : 0)));
         if (cat.isInWater() && !floats) {
             cat.mind().emotions.add(com.retuzik.mind.Emotion.FEAR, 0.12f);
             cat.gainXp(Skill.SWIMMING, 0.6f);

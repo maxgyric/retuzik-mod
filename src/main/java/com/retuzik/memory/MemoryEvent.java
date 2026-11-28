@@ -52,7 +52,8 @@ public enum MemoryEvent {
     GOT_GIFT("отримав подарунок", 3),
     ORDER_DONE("виконав доручення", 1),
     REFUSED("відмовився від доручення", 1),
-    ATE_FROM_CHEST("взяв поїсти із сундука", 2);
+    ATE_FROM_CHEST("взяв поїсти із сундука", 2),
+    PLAN_DONE("здійснив свій план", 5);
 
     public final String label;
     public final int importance;

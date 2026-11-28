@@ -135,6 +135,7 @@ public class HuntActivity extends Activity {
             b.cat.speaker().say(Speaker.Priority.NORMAL, "hunt.success");
             b.cat.rememberWorkSpot(this.prey.blockPosition());
             if (b.order().is(Order.HUNT)) b.cat.clearOrder();
+            if (this.prey instanceof AbstractFish) b.cat.plans().onFishCaught();
             if (b.order().is(Order.FISH)) b.cat.speaker().say(Speaker.Priority.NORMAL, "fish.caught");
             return false;
         }

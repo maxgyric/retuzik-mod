@@ -110,7 +110,8 @@ public final class SkillEffects {
             if (cat.getRandom().nextInt(400) == 0) cat.speaker().say(Speaker.Priority.CHATTER, "dark.brave");
             return;
         }
-        float k = (has(cat, Skill.BRAVERY, "steady") ? 0.5f : 1f) * (1.15f - cat.mind().personality().courage);
+        float k = (has(cat, Skill.BRAVERY, "steady") ? 0.5f : 1f) * (1.15f - cat.mind().personality().courage)
+                * (1 - 0.08f * cat.skills().level(Skill.BRAVERY));
         cat.mind().emotions.add(com.retuzik.mind.Emotion.FEAR, 0.05f * k);
         boolean playerNear = cat.brain().perception.player != null && cat.brain().perception.playerDist < 6;
         if (cat.getRandom().nextInt(playerNear ? 90 : 40) == 0) {

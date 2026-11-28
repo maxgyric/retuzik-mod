@@ -126,6 +126,24 @@ public final class StatusBuilder {
         }
         t.put("equip", eq);
         t.putBoolean("muted", cat.isMuted());
+        t.putInt("posture", cat.getPosture());
+        t.putBoolean("hasCatBed", cat.catBed() != null);
+        String fail = cat.recentFailure();
+        if (fail != null) t.putString("fail", fail);
+        // плани — лише ті, про які він сам розповів (за останню добу)
+        if (cat.level().getGameTime() - cat.plans().toldAt < 24000) {
+            ListTag pl = new ListTag();
+            for (var p : cat.plans().active()) {
+                CompoundTag x = new CompoundTag();
+                x.putString("type", p.type.name().toLowerCase(java.util.Locale.ROOT));
+                x.putString("target", p.target);
+                x.putInt("amount", p.amount);
+                x.putInt("progress", p.progress);
+                x.putLong("deadline", p.deadlineDay - cat.level().getDayTime() / 24000L);
+                pl.add(x);
+            }
+            t.put("plans", pl);
+        }
         t.putBoolean("offended", cat.mind().isOffended());
 
         var home = cat.places().home();

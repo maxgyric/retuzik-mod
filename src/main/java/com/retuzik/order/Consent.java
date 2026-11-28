@@ -50,6 +50,8 @@ public final class Consent {
         // Дружба: «Довіра» й «Слухняний» — охочіше погоджується
         if (com.retuzik.skill.SkillEffects.has(cat, com.retuzik.skill.Skill.FRIENDSHIP, "trust")) w += 0.05f;
         if (com.retuzik.skill.SkillEffects.has(cat, com.retuzik.skill.Skill.FRIENDSHIP, "listens")) w += 0.1f;
+        w += 0.02f * cat.skills().level(com.retuzik.skill.Skill.FRIENDSHIP);
+        if (com.retuzik.skill.SkillEffects.has(cat, com.retuzik.skill.Skill.FRIENDSHIP, "best_friend")) w += 0.2f;
         if (cat.mind().isOffended()) w -= 0.25f;
         String reason = "mood";
         float worst = 0;

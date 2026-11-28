@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
@@ -111,6 +112,9 @@ public class InteractionScreen extends Screen {
     }
 
     private static final int W = 410, H = 230, RAIL_W = 26;
+    private static final int BTN_H = 13, BTN_STEP = 15;
+    /** Кнопки-дії під списком «Робота»: поговорити, плани, вибачитися, рюкзак. */
+    private static final String[] ACTIONS = {"talk", "plans", "apologize", "inventory"};
 
     private final RetuzikEntity cat;
     private Tab tab;
@@ -232,7 +236,7 @@ public class InteractionScreen extends Screen {
         switch (this.tab) {
             case ORDERS -> {
                 for (OrderButton b : this.orderButtons(cx, cy)) {
-                    if (in(mx, my, b.x, b.y, b.w, 15)) {
+                    if (in(mx, my, b.x, b.y, b.w, BTN_H)) {
                         PacketDistributor.sendToServer(new OrderPayload(this.cat.getId(), b.order.key()));
                         this.flashOrder = b.order;
                         this.flashAt = Util.getMillis();
@@ -242,16 +246,16 @@ public class InteractionScreen extends Screen {
                     }
                 }
                 int col = (W - RAIL_W - 16 - 8) / 3;
-                int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * 17 + 8;
-                if (in(mx, my, bx, by + 30, col, 16)) {
-                    PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), "talk"));
-                    this.click();
-                    return true;
-                }
-                if (in(mx, my, bx, by + 49, col, 16)) {
-                    PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), "inventory"));
-                    this.click();
-                    return true;
+                int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * BTN_STEP + 6;
+                for (int i = 0; i < ACTIONS.length; i++) {
+                    if (in(mx, my, bx, by + i * 17, col, 15)) {
+                        PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), ACTIONS[i]));
+                        this.flashAt = Util.getMillis();
+                        this.flashOrder = null;
+                        this.click();
+                        this.refreshIn = 6;
+                        return true;
+                    }
                 }
             }
             case SKILLS -> {
@@ -448,6 +452,17 @@ public class InteractionScreen extends Screen {
         Component tabName = Component.translatable("retuzik.ui.tab." + this.tab.key());
         int tw = this.font.width(tabName);
         g.drawString(this.font, tabName, x + w - tw - 8, y + 7, this.tab.color, false);
+        // чому щось не виходить (останні 2 хв)
+        if (d.contains("fail")) {
+            Component fc = Component.translatable("retuzik.fail." + d.getString("fail"));
+            float pulse2 = 0.6f + 0.4f * Mth.sin(now / 250f);
+            int fw = this.font.width(fc) + 8;
+            if (nx + fw < x + w - tw - 16) {
+                UiDraw.card(g, nx, y + 5, fw, 12, UiDraw.alpha(0xFFFF6B6B, 0.25f), UiDraw.alpha(0xFFFF6B6B, pulse2));
+                g.drawString(this.font, fc, nx + 4, y + 7, 0xFFFFC2C2, false);
+                nx += fw + 4;
+            }
+        }
         // що він зараз робить
         if (d.contains("activity")) {
             int room = x + w - tw - 16 - nx;
@@ -474,7 +489,7 @@ public class InteractionScreen extends Screen {
             int y = colY[c] + 12;
             for (Order o : gr.orders) {
                 list.add(new OrderButton(o, gr, colX[c], y, col));
-                y += 17;
+                y += BTN_STEP;
             }
             colY[c] = y + 6;
         }
@@ -500,7 +515,7 @@ public class InteractionScreen extends Screen {
         }
         int i = 0;
         for (OrderButton b : buttons) {
-            boolean hover = in(mouseX, mouseY, b.x, b.y, b.w, 15);
+            boolean hover = in(mouseX, mouseY, b.x, b.y, b.w, BTN_H);
             float h = this.smooth("ord" + b.order.key(), hover ? 1f : 0f, 14f);
             // каскадна поява кнопок
             float appear = UiDraw.easeOut(Math.min(1f, (now - this.tabAt - i * 18) / 200f));
@@ -516,15 +531,15 @@ public class InteractionScreen extends Screen {
                 fill = UiDraw.alpha(gc, 0.42f);
             }
             int bx = b.x + (int) ((1 - appear) * 10) + (int) (h * 2);
-            UiDraw.card(g, bx, b.y, b.w - (int) (h * 2), 15, fill, border);
+            UiDraw.card(g, bx, b.y, b.w - (int) (h * 2), BTN_H, fill, border);
             if (this.flashOrder == b.order) {
                 float f = 1 - (now - this.flashAt) / 350f;
-                if (f > 0) UiDraw.round(g, bx + 1, b.y + 1, b.w - 2, 13, UiDraw.alpha(0xFFFFFFFF, 0.6f * f));
+                if (f > 0) UiDraw.round(g, bx + 1, b.y + 1, b.w - 2, BTN_H - 2, UiDraw.alpha(0xFFFFFFFF, 0.6f * f));
             }
-            UiDraw.item(g, ORDER_ICONS.getOrDefault(b.order, ItemStack.EMPTY), bx + 2, b.y + 1, 0.8125f);
-            g.drawString(this.font, UiDraw.fit(this.font, Component.translatable(b.order.langKey()), b.w - 22), bx + 18, b.y + 4,
+            UiDraw.item(g, ORDER_ICONS.getOrDefault(b.order, ItemStack.EMPTY), bx + 2, b.y + 1, 0.6875f);
+            g.drawString(this.font, UiDraw.fit(this.font, Component.translatable(b.order.langKey()), b.w - 20), bx + 16, b.y + 3,
                     active ? 0xFFFFFFFF : UiDraw.lighten(gc, 0.55f), false);
-            if (active) g.fill(bx + b.w - 6, b.y + 6, bx + b.w - 3, b.y + 9, UiDraw.lighten(gc, 0.5f));
+            if (active) g.fill(bx + b.w - 6, b.y + 5, bx + b.w - 3, b.y + 8, UiDraw.lighten(gc, 0.5f));
             if (hover) {
                 List<FormattedCharSequence> tip = new ArrayList<>();
                 tip.add(Component.translatable(b.order.langKey()).withColor(gc & 0xFFFFFF).getVisualOrderText());
@@ -533,18 +548,20 @@ public class InteractionScreen extends Screen {
             }
         }
 
-        // колонка «Робота»: поточне доручення + кнопки розмови й рюкзака
-        int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * 17 + 8;
-        UiDraw.card(g, bx, by, col, 24, UiDraw.CARD, UiDraw.LINE);
-        g.drawString(this.font, Component.translatable("retuzik.ui.current_order"), bx + 4, by + 3, UiDraw.DIM, false);
-        Component cur = current == null || current == Order.FREE ? Component.translatable("retuzik.order.free")
-                : Component.translatable(current.langKey());
-        g.drawString(this.font, UiDraw.fit(this.font, cur, col - 8), bx + 4, by + 13, 0xFFFFFFFF, false);
-        this.actionButton(g, bx, by + 30, col, Component.translatable("retuzik.ui.talk"), new ItemStack(Items.WRITABLE_BOOK), 0xFF6EC6FF, mouseX, mouseY, "talk");
-        this.actionButton(g, bx, by + 49, col, Component.translatable("retuzik.ui.backpack"), new ItemStack(Items.CHEST), 0xFFF29E4C, mouseX, mouseY, "inv");
+        // колонка «Робота»: розмова, плани, вибачитися, рюкзак
+        int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * BTN_STEP + 6;
+        boolean offended = d.getBoolean("offended");
+        this.actionButton(g, bx, by, col, Component.translatable("retuzik.ui.talk"), new ItemStack(Items.WRITABLE_BOOK), 0xFF6EC6FF, mouseX, mouseY, "talk");
+        this.actionButton(g, bx, by + 17, col, Component.translatable("retuzik.ui.ask_plans"), new ItemStack(Items.MAP), 0xFF6EDC8C, mouseX, mouseY, "plans");
+        int apColor = offended ? UiDraw.mix(0xFFFF7FBF, 0xFFFFFFFF, 0.25f + 0.25f * Mth.sin(now / 200f)) : 0xFFB0889E;
+        this.actionButton(g, bx, by + 34, col, Component.translatable("retuzik.ui.apologize"), new ItemStack(Items.POPPY), apColor, mouseX, mouseY, "apologize");
+        this.actionButton(g, bx, by + 51, col, Component.translatable("retuzik.ui.backpack"), new ItemStack(Items.CHEST), 0xFFF29E4C, mouseX, mouseY, "inv");
+        if (in(mouseX, mouseY, bx, by + 17, col, 15)) this.tooltip = this.font.split(Component.translatable("retuzik.ui.ask_plans.tip"), 180);
+        if (in(mouseX, mouseY, bx, by + 34, col, 15)) this.tooltip = this.font.split(Component.translatable(
+                offended ? "retuzik.ui.apologize.tip_offended" : "retuzik.ui.apologize.tip"), 180);
 
         // колонка «Турбота»: портрет і остання репліка
-        int px = cx + 2 * (col + 4), py = cy + 12 + Group.CARE.orders.length * 17 + 4;
+        int px = cx + 2 * (col + 4), py = cy + 12 + Group.CARE.orders.length * BTN_STEP + 4;
         int ph = cy + H - 32 - py;
         UiDraw.card(g, px, py, col, ph, 0xFF111520, UiDraw.alpha(moodColor(d.getString("expr")), 0.6f));
         InventoryScreen.renderEntityInInventoryFollowsMouse(g, px + 1, py + 1, px + 44, py + ph - 1, 26, 0.0625f, mouseX, mouseY, this.cat);
@@ -562,11 +579,11 @@ public class InteractionScreen extends Screen {
     }
 
     private void actionButton(GuiGraphics g, int x, int y, int w, Component text, ItemStack icon, int color, int mx, int my, String id) {
-        boolean hover = in(mx, my, x, y, w, 16);
+        boolean hover = in(mx, my, x, y, w, 15);
         float h = this.smooth("act" + id, hover ? 1f : 0f, 14f);
-        UiDraw.card(g, x, y, w, 16, UiDraw.mix(UiDraw.alpha(color, 0.18f), UiDraw.alpha(color, 0.4f), h), UiDraw.alpha(color, 0.5f + 0.5f * h));
-        UiDraw.item(g, icon, x + 3, y + 2, 0.75f);
-        g.drawString(this.font, UiDraw.fit(this.font, text, w - 22), x + 18, y + 4, UiDraw.lighten(color, 0.6f), false);
+        UiDraw.card(g, x, y, w, 15, UiDraw.mix(UiDraw.alpha(color, 0.18f), UiDraw.alpha(color, 0.4f), h), UiDraw.alpha(color, 0.5f + 0.5f * h));
+        UiDraw.item(g, icon, x + 3, y + 2, 0.6875f);
+        g.drawString(this.font, UiDraw.fit(this.font, text, w - 22), x + 17, y + 4, UiDraw.lighten(color, 0.6f), false);
     }
 
     // ================================================================= СТАН
@@ -739,11 +756,48 @@ public class InteractionScreen extends Screen {
         UiDraw.bar(g, dx + 34, cy + 24, dw - 34 - 30, 5, sp, col, (now % 1800) / 1800f);
         String pct = level >= 10 ? "MAX" : Math.round(p * 100) + "%";
         g.drawString(this.font, pct, dx + dw - this.font.width(pct), cy + 22, UiDraw.lighten(col, 0.4f), false);
-        List<FormattedCharSequence> desc = this.font.split(Component.translatable(s.langKey() + ".desc"), dw);
-        for (int i = 0; i < Math.min(2, desc.size()); i++) g.drawString(this.font, desc.get(i), dx, cy + 34 + i * 10, UiDraw.DIM, false);
+        g.drawString(this.font, UiDraw.fit(this.font, Component.translatable(s.langKey() + ".desc"), dw), dx, cy + 33, UiDraw.DIM, false);
+        // як прокачати
+        Component train = Component.translatable("retuzik.ui.train_label").withColor(0x6EDC8C).append(" ")
+                .append(Component.translatable(s.langKey() + ".train").withColor(0xB9EFC8));
+        List<FormattedCharSequence> tl = this.font.split(train, (int) (dw / 0.85f));
+        for (int i = 0; i < Math.min(2, tl.size()); i++) {
+            g.pose().pushPose();
+            g.pose().translate(dx, cy + 43 + i * 8, 0);
+            g.pose().scale(0.85f, 0.85f, 1);
+            g.drawString(this.font, tl.get(i), 0, 0, 0xFFB9EFC8, false);
+            g.pose().popPose();
+        }
+        // що дасть наступний рівень
+        MutableComponent next = Component.empty();
+        if (level >= 10) {
+            next.append(Component.translatable("retuzik.ui.max_level").withColor(0xFFD166));
+        } else {
+            next.append(Component.translatable("retuzik.ui.next_level", level + 1).withColor(0xFFD166)).append(" ");
+            boolean any = false;
+            for (Skill.Perk pk : s.perks) {
+                if (pk.level() != level + 1) continue;
+                if (any) next.append(", ");
+                next.append(Component.translatable("retuzik.perk." + s.key() + "." + pk.key()).withColor(s.color));
+                any = true;
+            }
+            if (any) next.append(" + ");
+            next.append(Component.translatable(s.langKey() + ".per_level").withColor(0xE9EDF5));
+        }
+        g.pose().pushPose();
+        g.pose().translate(dx, cy + 61, 0);
+        g.pose().scale(0.85f, 0.85f, 1);
+        g.drawString(this.font, UiDraw.fit(this.font, next, (int) (dw / 0.85f)), 0, 0, 0xFFFFE08A, false);
+        g.pose().popPose();
+        if (in(mouseX, mouseY, dx, cy + 22, dw, 48)) {
+            List<FormattedCharSequence> tip = new ArrayList<>();
+            tip.addAll(this.font.split(train, 220));
+            tip.addAll(this.font.split(next, 220));
+            this.tooltip = tip;
+        }
 
         // ---- дерево вмінь
-        int tx = dx, ty = cy + 58, tw = dw, th = H - 34 - 58;
+        int tx = dx, ty = cy + 72, tw = dw, th = H - 34 - 72;
         UiDraw.card(g, tx, ty, tw, th, 0xFF0E121B, UiDraw.alpha(col, 0.4f));
         for (int gx = tx + 6; gx < tx + tw - 2; gx += 10) {
             for (int gy = ty + 6; gy < ty + th - 2; gy += 10) g.fill(gx, gy, gx + 1, gy + 1, 0x22FFFFFF);
@@ -1116,6 +1170,25 @@ public class InteractionScreen extends Screen {
     private void renderJournal(GuiGraphics g, CompoundTag d, int cx, int cy, int mouseX, int mouseY, long now) {
         ListTag j = d.getList("journal", Tag.TAG_COMPOUND);
         int cw = W - RAIL_W - 16, h = H - 34;
+        // плани, про які він розповів
+        ListTag plans = d.getList("plans", Tag.TAG_COMPOUND);
+        if (!plans.isEmpty()) {
+            int ph = 14 + Math.min(3, plans.size()) * 11;
+            UiDraw.card(g, cx, cy, cw, ph, UiDraw.alpha(0xFF6EDC8C, 0.1f), UiDraw.alpha(0xFF6EDC8C, 0.6f));
+            UiDraw.item(g, new ItemStack(Items.MAP), cx + 3, cy + 1, 0.75f);
+            g.drawString(this.font, Component.translatable("retuzik.ui.his_plans"), cx + 17, cy + 3, 0xFF9FF0B5, false);
+            for (int i = 0; i < Math.min(3, plans.size()); i++) {
+                CompoundTag p = plans.getCompound(i);
+                Component line = planText(p);
+                long left = p.getLong("deadline");
+                String dl = Component.translatable("retuzik.ui.days_left", Math.max(0, left)).getString();
+                g.drawString(this.font, Component.literal("• ").append(UiDraw.fitComponent(this.font, line, cw - 30 - this.font.width(dl))),
+                        cx + 6, cy + 14 + i * 11, UiDraw.FG, false);
+                g.drawString(this.font, dl, cx + cw - 5 - this.font.width(dl), cy + 14 + i * 11, 0xFF9FF0B5, false);
+            }
+            cy += ph + 4;
+            h -= ph + 4;
+        }
         if (j.isEmpty()) {
             UiDraw.item(g, new ItemStack(Items.WRITABLE_BOOK), cx + cw / 2 - 8, cy + 50, 1f);
             Component c = Component.translatable("retuzik.ui.journal_empty");
@@ -1182,6 +1255,27 @@ public class InteractionScreen extends Screen {
         if (this.journalScroll < total - h) g.fillGradient(cx - 2, cy + h - 8, cx + cw + 2, cy + h, 0x00161A23, 0xCC161A23);
     }
 
+    private static Component planText(CompoundTag p) {
+        String type = p.getString("type");
+        String target = p.getString("target");
+        Component name = Component.empty();
+        ResourceLocation id = ResourceLocation.tryParse(target);
+        if (id != null && !target.isEmpty()) {
+            name = switch (type) {
+                case "see_biome" -> Names.biome(id);
+                case "find_structure" -> Names.structure(id);
+                case "visit_dim" -> Names.dimension(id);
+                case "find_block" -> BuiltInRegistries.BLOCK.get(id).getName();
+                case "see_mob", "catch_fish" -> BuiltInRegistries.ENTITY_TYPE.get(id).getDescription();
+                case "collect" -> BuiltInRegistries.ITEM.get(id).getDescription();
+                default -> Component.empty();
+            };
+        }
+        MutableComponent c = Component.translatable("retuzik.plan." + type, name, p.getInt("amount"));
+        if (type.equals("collect") || type.equals("catch_fish")) c.append(" (" + p.getInt("progress") + "/" + p.getInt("amount") + ")");
+        return c;
+    }
+
     private static int journalColor(String type) {
         return switch (type) {
             case "hurt", "hurt_by_player", "near_death", "fled", "player_hurt", "saw_mob" -> 0xFFFF6B6B;
@@ -1189,7 +1283,7 @@ public class InteractionScreen extends Screen {
             case "killed_mob", "boss_defeated", "met_boss", "raid" -> 0xFFFF9F43;
             case "visited_biome", "entered_dimension", "found_structure", "explored", "teleported" -> 0xFF4FD1C5;
             case "new_item", "new_block", "new_creature", "found_rare", "saw_animal" -> 0xFF9B7BFF;
-            case "learned_mechanic", "learned_recipe", "learned_mob", "skill_up", "progress" -> 0xFFFFD166;
+            case "learned_mechanic", "learned_recipe", "learned_mob", "skill_up", "progress", "plan_done" -> 0xFFFFD166;
             case "chopped_tree", "mined_ore", "crafted", "hunted", "order_done", "ate_found_food", "ate_from_chest" -> 0xFF8BC34A;
             case "home_found", "slept_in_bed", "slept" -> 0xFF7986CB;
             default -> 0xFF8D96AB;
@@ -1240,6 +1334,7 @@ public class InteractionScreen extends Screen {
             case "got_gift" -> Items.CAKE;
             case "order_done" -> Items.LIME_DYE;
             case "refused" -> Items.BARRIER;
+            case "plan_done" -> Items.MAP;
             default -> Items.PAPER;
         };
         return new ItemStack(i);

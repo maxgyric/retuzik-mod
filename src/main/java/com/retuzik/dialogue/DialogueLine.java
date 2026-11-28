@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public record DialogueLine(String text, float weight, Condition when, Set<String> slots) {
     /** Підстановки, які заповнюються назвами з гри (перекладні). */
     public static final Set<String> COMPONENT_SLOTS =
-            Set.of("item", "block", "mob", "biome", "material", "structure", "skill", "dim", "count", "need");
+            Set.of("item", "block", "mob", "biome", "material", "structure", "skill", "dim", "count", "need", "thing", "reason");
     private static final Pattern SLOT = Pattern.compile("\\{([a-z_]+)}");
 
     public static DialogueLine of(String text, float weight, Condition when) {

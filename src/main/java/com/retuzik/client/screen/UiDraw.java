@@ -192,6 +192,18 @@ public final class UiDraw {
         return net.minecraft.locale.Language.getInstance().getVisualOrder(FormattedText.composite(cut, FormattedText.of("…")));
     }
 
+    /** Обрізати Component до ширини (з «…»), лишаючи стилі. */
+    public static Component fitComponent(Font font, Component text, int width) {
+        if (font.width(text) <= width) return text;
+        FormattedText cut = font.substrByWidth(text, Math.max(0, width - font.width("…")));
+        StringBuilder sb = new StringBuilder();
+        cut.visit(part -> {
+            sb.append(part);
+            return java.util.Optional.empty();
+        });
+        return Component.literal(sb + "…");
+    }
+
     /** Текст у меншому масштабі. */
     public static void small(GuiGraphics g, Font font, Component text, int x, int y, int color, float scale) {
         g.pose().pushPose();

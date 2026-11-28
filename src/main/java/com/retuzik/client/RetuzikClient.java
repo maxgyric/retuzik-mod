@@ -31,6 +31,9 @@ import org.lwjgl.glfw.GLFW;
 public final class RetuzikClient {
     public static final KeyMapping MENU_KEY = new KeyMapping("key.retuzik.menu", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_R, "key.categories.retuzik");
+    /** Довідник про все в моді. */
+    public static final KeyMapping GUIDE_KEY = new KeyMapping("key.retuzik.guide", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G, "key.categories.retuzik");
 
     public RetuzikClient(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
@@ -66,11 +69,15 @@ public final class RetuzikClient {
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(MENU_KEY);
+        event.register(GUIDE_KEY);
     }
 
     /** Клавіша меню: найближчий Ретузік, на якого дивишся або який поруч. */
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        while (GUIDE_KEY.consumeClick()) {
+            if (mc.player != null && mc.screen == null) mc.setScreen(new com.retuzik.client.screen.GuideScreen());
+        }
         while (MENU_KEY.consumeClick()) {
             if (mc.player == null || mc.level == null || mc.screen != null) continue;
             RetuzikEntity target = mc.crosshairPickEntity instanceof RetuzikEntity r ? r : null;

@@ -44,6 +44,8 @@ public final class RetuzikNetwork {
             switch (p.action()) {
                 case "inventory" -> cat.openInventoryFor(sp);
                 case "status" -> sendStatus(sp, cat);
+                case "plans" -> cat.tellPlans(sp);
+                case "apologize" -> cat.apologize(sp);
                 case "talk" -> {
                     cat.onTalkedTo(sp);
                     sendStatus(sp, cat);

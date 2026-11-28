@@ -29,6 +29,8 @@ public class FleeActivity extends Activity {
         boolean creeper = b.perception.scariest instanceof net.minecraft.world.entity.monster.Creeper;
         if (!creeper) s *= 1f - 0.06f * b.cat.skills().level(com.retuzik.skill.Skill.COMBAT);
         if (b.order().is(com.retuzik.order.Order.GUARD) && !creeper) s *= 0.7f;
+        // Відвага: −5% за рівень
+        s *= 1f - 0.05f * b.cat.skills().level(com.retuzik.skill.Skill.BRAVERY);
         if (b.cat.getHealth() < b.cat.getMaxHealth() * 0.4f) s += 0.2f;
         return clamp01(s);
     }

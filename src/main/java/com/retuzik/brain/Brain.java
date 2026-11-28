@@ -51,7 +51,7 @@ public final class Brain {
                 new HuntActivity(), new com.retuzik.brain.activity.FoodGatherActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
                 new ShelterActivity(), new RestActivity(), new com.retuzik.brain.activity.SleepActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
                 new GatherActivity(GatherActivity.Mode.ORE), new CraftActivity(), new CollectItemsActivity(),
-                new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new ExploreActivity(),
+                new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new com.retuzik.brain.activity.PlanActivity(), new ExploreActivity(),
                 new IdleActivity());
     }
 

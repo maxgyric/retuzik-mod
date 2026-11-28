@@ -133,6 +133,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private float homeScore;
     private final com.retuzik.dialogue.ContextTalk talk = new com.retuzik.dialogue.ContextTalk(this);
     private final com.retuzik.knowledge.PlayerWatch playerWatch = new com.retuzik.knowledge.PlayerWatch(this);
+    private final com.retuzik.plan.Plans plans = new com.retuzik.plan.Plans(this);
     /** Гравець, якого він «загубив» (загинув) і чекає. */
     @Nullable
     private java.util.UUID lostPlayer;
@@ -200,6 +201,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Override
     public double getVisibilityPercent(@Nullable net.minecraft.world.entity.Entity looker) {
         double v = super.getVisibilityPercent(looker);
+        v *= 1 - 0.04 * this.skills.level(com.retuzik.skill.Skill.STEALTH);
         return com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.STEALTH, "unseen") ? v * 0.5 : v;
     }
 
@@ -271,6 +273,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     public com.retuzik.knowledge.WorldObserver observer() {
         return this.observer;
+    }
+
+    public com.retuzik.plan.Plans plans() {
+        return this.plans;
     }
 
     public com.retuzik.knowledge.PlayerWatch playerWatch() {
@@ -531,6 +537,78 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.speaker.say(Speaker.Priority.URGENT, args, v >= 0.7f ? "gift.precious" : null, "gift." + kind, "gift.thanks");
     }
 
+    /**
+     * «Розкажи свої плани». Розповідає чи ні — залежно від настрою, довіри, привʼязаності;
+     * ображений чи наляканий відмовчиться, сором'язливий — скаже лише частину.
+     */
+    public void tellPlans(Player player) {
+        if (this.mind.dozing || this.isIncapacitated()) return;
+        var rel = this.mind.relationship(player);
+        var em = this.mind.emotions;
+        var pers = this.mind.personality();
+        float will = 0.45f * rel.trust + 0.4f * rel.attachment + 0.2f * em.get(com.retuzik.mind.Emotion.JOY)
+                + 0.15f * pers.sociability - 0.3f * em.get(com.retuzik.mind.Emotion.IRRITATION) - 0.4f * em.get(com.retuzik.mind.Emotion.FEAR);
+        this.getLookControl().setLookAt(player);
+        if (this.mind.isOffended()) {
+            this.speaker.say(Speaker.Priority.URGENT, "plans.refuse.offended", "plans.refuse");
+            return;
+        }
+        if (will < 0.12f) {
+            this.speaker.say(Speaker.Priority.URGENT, em.get(com.retuzik.mind.Emotion.FEAR) > 0.4f ? "plans.refuse.scared" : null,
+                    rel.trust < 0.2f ? "plans.refuse.shy" : null, "plans.refuse");
+            return;
+        }
+        var list = this.plans.active();
+        if (list.isEmpty()) {
+            this.speaker.say(Speaker.Priority.URGENT, "plans.none");
+            return;
+        }
+        int n = will < 0.3f ? 1 : Math.min(3, list.size());
+        net.minecraft.network.chat.MutableComponent things = net.minecraft.network.chat.Component.empty();
+        for (int i = 0; i < n; i++) {
+            if (i > 0) things.append(i == n - 1 ? net.minecraft.network.chat.Component.translatable("retuzik.plan.and")
+                    : net.minecraft.network.chat.Component.literal(", "));
+            things.append(list.get(i).describe());
+        }
+        this.plans.toldAt = this.level().getGameTime();
+        rel.addAttachment(0.003f);
+        this.speaker.say(Speaker.Priority.URGENT, com.retuzik.dialogue.SpeechArgs.of("thing", things),
+                n < list.size() ? "plans.tell.partial" : null, "plans.tell");
+    }
+
+    /** «Вибач»: ображений поступово пробачає (упертий — довше), не ображений — дивується. */
+    public void apologize(Player player) {
+        if (this.mind.dozing || this.isIncapacitated()) return;
+        var rel = this.mind.relationship(player);
+        this.getLookControl().setLookAt(player);
+        if (!this.mind.isOffended()) {
+            this.speaker.say(Speaker.Priority.URGENT, "apology.nothing");
+            return;
+        }
+        long now = this.level().getGameTime();
+        if (now - this.lastApology < 200) {
+            this.speaker.say(Speaker.Priority.URGENT, "apology.too_often");
+            return;
+        }
+        this.lastApology = now;
+        float stub = this.mind.personality().stubbornness;
+        boolean full = this.getRandom().nextFloat() > stub * 0.8f || this.apologies >= 2;
+        if (full) {
+            this.mind.soften(0f);
+            this.apologies = 0;
+            rel.addTrust(0.03f);
+            this.mind.emotions.add(com.retuzik.mind.Emotion.AFFECTION, 0.3f);
+            this.speaker.say(Speaker.Priority.URGENT, "apology.accepted");
+        } else {
+            this.apologies++;
+            this.mind.soften(0.5f);
+            this.speaker.say(Speaker.Priority.URGENT, "apology.partial");
+        }
+    }
+
+    private long lastApology = -1000;
+    private int apologies;
+
     /** Гравець натиснув «поговорити». */
     public void onTalkedTo(Player player) {
         this.mind.needs.loneliness = Math.max(0f, this.mind.needs.loneliness - 0.15f);
@@ -668,7 +746,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
         if (distance > 3 && !this.level().isClientSide) this.gainXp(com.retuzik.skill.Skill.ACROBATICS, 1);
-        float m = com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.ACROBATICS, "soft_landing") ? multiplier * 0.5f : multiplier;
+        float m = multiplier * (1 - 0.05f * this.skills.level(com.retuzik.skill.Skill.ACROBATICS));
+        if (com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.ACROBATICS, "soft_landing")) m *= 0.5f;
         return super.causeFallDamage(distance, m, source);
     }
 
@@ -926,6 +1005,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             case com.retuzik.mind.Mind.EP_ANGRY -> this.speaker.say(Speaker.Priority.URGENT, "hurt.angry");
             case com.retuzik.mind.Mind.EP_OFFENDED -> {
                 if (com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.FRIENDSHIP, "forgiving")) this.mind.soften(0.5f);
+                if (com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.FRIENDSHIP, "best_friend")) this.mind.soften(0.6f);
                 this.speaker.say(Speaker.Priority.URGENT, "hurt.offended");
             }
             case com.retuzik.mind.Mind.EP_FORGIVEN -> this.speaker.say(Speaker.Priority.NORMAL, "offended.forgive");
@@ -945,6 +1025,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.bosses.tick2s(sl);
             var wp = this.brain.perception.player;
             this.playerWatch.tick2s(wp != null && this.brain.perception.playerDist < 24 ? wp : null);
+            this.plans.tick2s();
         }
         if (--this.homeCheckIn <= 0) {
             this.homeCheckIn = 600;
@@ -972,6 +1053,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.gainXp(com.retuzik.skill.Skill.NAVIGATION, 2);
         }
         this.tickExhaustion(now0());
+        // Виживання: що вищий рівень, то повільніше голодніє (−3% за рівень)
+        this.mind.needs.hunger = Math.max(0, this.mind.needs.hunger - (1f / 1400f) * 0.03f * this.skills.level(com.retuzik.skill.Skill.SURVIVAL));
         if (playerNear) {
             this.mind.relationship(perc.player).tickTogether(20);
             this.mind.relationship(perc.player).lastSeenGameTime = this.level().getGameTime();
@@ -1427,6 +1510,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         tag.putFloat("HomeScore", this.homeScore);
         tag.putBoolean("Muted", this.muted);
         tag.put("SaidLines", this.speaker.saveRecent());
+        tag.put("Plans", this.plans.save());
         CompoundTag prog = new CompoundTag();
         this.progressStages.forEach((u, v) -> prog.putInt(u.toString(), v));
         tag.put("Progress", prog);
@@ -1451,6 +1535,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.homeScore = tag.getFloat("HomeScore");
         this.muted = tag.getBoolean("Muted");
         if (tag.contains("SaidLines")) this.speaker.loadRecent(tag.getIntArray("SaidLines"));
+        if (tag.contains("Plans")) this.plans.load(tag.getCompound("Plans"));
         this.progressStages.clear();
         CompoundTag prog = tag.getCompound("Progress");
         for (String k : prog.getAllKeys()) {

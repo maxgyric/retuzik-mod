@@ -54,7 +54,8 @@ public final class SmokeTestDirector {
             new Shot("16_walk", Expression.NEUTRAL, 70, 3.2f, 0.8f, null, true, 16),
             new Shot("17_swing", Expression.ANGRY, 35, 2.6f, 0.9f, "swing", false, 2),
             new Shot("18_dig", Expression.NEUTRAL, 60, 2.6f, 0.8f, "dig", false, 5),
-            new Shot("19_eat", Expression.HAPPY, 25, 2.2f, 1.0f, "eat", false, 14));
+            new Shot("19_eat", Expression.HAPPY, 25, 2.2f, 1.0f, "eat", false, 14),
+            new Shot("20_speech", Expression.HAPPY, 0, 3.0f, 1.3f, "speak", false, 20));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -117,7 +118,11 @@ public final class SmokeTestDirector {
             if (--settleLeft == 0 && cur.action() != null) {
                 mc.getSingleplayerServer().execute(() -> {
                     if (mc.getSingleplayerServer().overworld().getEntity(catId) instanceof RetuzikEntity cat) {
-                        cat.triggerAction(cur.action());
+                        if ("speak".equals(cur.action())) {
+                            cat.speak("Привет! Проверка букв: ёжик, щука, ъ. Здесь так интересно, всё квадратное!");
+                        } else {
+                            cat.triggerAction(cur.action());
+                        }
                     }
                 });
             }

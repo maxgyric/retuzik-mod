@@ -375,7 +375,7 @@ public final class WorkGameTests {
         p.moveTo(p.getX() + 80, p.getY(), p.getZ());
         cat.callByBell(p);
         h.assertTrue(cat.distanceTo(p) < 4, "Далекий кіт не зʼявився біля гравця: " + cat.distanceTo(p));
-        var boat = EntityType.OAK_BOAT.create(h.getLevel());
+        var boat = EntityType.BOAT.create(h.getLevel());
         boat.moveTo(cat.getX() + 1, cat.getY(), cat.getZ());
         h.getLevel().addFreshEntity(boat);
         h.assertFalse(cat.startRiding(boat), "Сів у порожній човен без гравця");

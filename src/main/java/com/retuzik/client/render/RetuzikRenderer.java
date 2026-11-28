@@ -63,7 +63,7 @@ public class RetuzikRenderer extends GeoEntityRenderer<RetuzikEntity> {
         if (lines.size() > MAX_LINES) lines = lines.subList(0, MAX_LINES);
 
         boolean nameShown = this.shouldShowName(e);
-        double y = e.getBbHeight() + (nameShown ? 0.85 : 0.55) + 0.02 * (1 - alpha); // ледь «підпливає»
+        double y = e.getBbHeight() + (nameShown ? 0.6 : 0.3) + 0.02 * (1 - alpha); // ледь «підпливає»
         ps.pushPose();
         ps.translate(0, y, 0);
         ps.mulPose(this.entityRenderDispatcher.cameraOrientation());

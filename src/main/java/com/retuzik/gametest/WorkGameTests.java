@@ -261,7 +261,7 @@ public final class WorkGameTests {
     @GameTest(template = "floor5", timeoutTicks = 60)
     public static void givesFoodOnOrder(GameTestHelper h) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
-        var p = h.makeMockServerPlayerInLevel();
+        var p = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         p.moveTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 1.5)));
         cat.mind().relationship(p).trust = 0.8f;
         cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 6));

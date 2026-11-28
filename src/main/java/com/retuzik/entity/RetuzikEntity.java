@@ -318,7 +318,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     // ------------------------------------------------------------ доручення
     /** Гравець дав доручення через меню. Ретузік вирішує, погодитися чи ні, і каже про це. */
-    public void receiveOrder(net.minecraft.server.level.ServerPlayer player, com.retuzik.order.Order order) {
+    public void receiveOrder(Player player, com.retuzik.order.Order order) {
         long now = this.level().getGameTime();
         int asked = this.orderState.noteAsked(order, now);
         var d = com.retuzik.order.Consent.evaluate(this, player, order, asked);
@@ -352,7 +352,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     }
 
     /** Миттєві доручення: дати їжі, віддати все, роззирнутися, помовчати / говорити. */
-    private void doInstantOrder(net.minecraft.server.level.ServerPlayer player, com.retuzik.order.Order order) {
+    private void doInstantOrder(Player player, com.retuzik.order.Order order) {
         switch (order) {
             case GIVE_FOOD -> {
                 int idx = this.inventory.pickFood(true);

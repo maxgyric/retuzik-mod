@@ -27,7 +27,8 @@ import java.util.Map;
  */
 public final class Speaker {
     public enum Priority {
-        URGENT(40, 300), NORMAL(140, 1800), CHATTER(300, 6000);
+        /** Відповідь на твою дію (кнопка в меню, доручення): звучить одразу, без пауз. */
+        REPLY(0, 0), URGENT(40, 300), NORMAL(140, 1800), CHATTER(300, 6000);
 
         final int minGap;
         final int categoryCooldown;
@@ -64,10 +65,13 @@ public final class Speaker {
         // уві сні мовчить (будять його удар, ласка чи небезпека — вони спершу знімають сон)
         if (this.cat.mind().dozing) return false;
         // «помовч» — лише найважливіше
-        if (this.cat.isMuted() && pr != Priority.URGENT) return false;
+        boolean important = pr == Priority.URGENT || pr == Priority.REPLY;
+        if (this.cat.isMuted() && !important) return false;
         double chat = RetuzikConfig.num(RetuzikConfig.CHATTINESS, 1.0);
-        if (chat <= 0.001 && pr != Priority.URGENT) return false;
-        if (pr == Priority.URGENT) {
+        if (chat <= 0.001 && !important) return false;
+        if (pr == Priority.REPLY) {
+            // ні пауз, ні кулдаунів
+        } else if (pr == Priority.URGENT) {
             if (now - this.lastSaid < pr.minGap) return false;
         } else if (now < this.quietUntil) {
             return false;
@@ -83,8 +87,8 @@ public final class Speaker {
         DialogueContext ctx = this.context(args);
         for (String cat : categories) {
             if (cat == null) continue;
-            if (this.cooldownUntil.getOrDefault(cat, 0L) > now) continue;
-            DialogueLine line = this.pick(cat, ctx, args, pr == Priority.URGENT);
+            if (pr != Priority.REPLY && this.cooldownUntil.getOrDefault(cat, 0L) > now) continue;
+            DialogueLine line = this.pick(cat, ctx, args, important);
             if (line == null) continue;
             Component text = this.fill(line.text(), ctx, args);
             this.cat.speak(text);

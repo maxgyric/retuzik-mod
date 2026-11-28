@@ -361,7 +361,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         var rel = this.mind.relationship(player);
         if (!d.accepted()) {
             this.memory.record(MemoryEvent.REFUSED, order.key(), now, false);
-            this.speaker.say(Speaker.Priority.URGENT, "refuse." + d.reason() + "." + order.key(), "refuse." + d.reason(), "refuse");
+            this.speaker.say(Speaker.Priority.REPLY, "refuse." + d.reason() + "." + order.key(), "refuse." + d.reason(), "refuse");
             return;
         }
         if (order.instant()) {
@@ -370,7 +370,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         if (order == com.retuzik.order.Order.FREE) {
             this.orderState.clear();
-            this.speaker.say(Speaker.Priority.URGENT, "order.accept.free");
+            this.speaker.say(Speaker.Priority.REPLY, "order.accept.free");
             return;
         }
         net.minecraft.core.BlockPos anchor = order == com.retuzik.order.Order.STAY ? this.blockPosition() : null;
@@ -378,9 +378,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.brain.stopAll();
         rel.addTrust(0.002f);
         if (d.verdict() == com.retuzik.order.Consent.Verdict.RELUCTANT) {
-            this.speaker.say(Speaker.Priority.URGENT, "order.reluctant." + order.key(), "order.reluctant");
+            this.speaker.say(Speaker.Priority.REPLY, "order.reluctant." + order.key(), "order.reluctant");
         } else {
-            this.speaker.say(Speaker.Priority.URGENT, "order.accept." + order.key(), "order.accept");
+            this.speaker.say(Speaker.Priority.REPLY, "order.accept." + order.key(), "order.accept");
         }
         if (order == com.retuzik.order.Order.GATHER_WOOD && !com.retuzik.order.Consent.hasAxe(this)) {
             this.speaker.say(Speaker.Priority.NORMAL, "gather.no_axe");
@@ -396,7 +396,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 ItemStack food = this.inventory.storage.getItem(idx).split(Math.min(4, this.inventory.storage.getItem(idx).getCount()));
                 this.inventory.storage.setChanged();
                 com.retuzik.skill.SkillEffects.throwTo(this, player, food);
-                this.speaker.say(Speaker.Priority.URGENT, com.retuzik.dialogue.SpeechArgs.of("item", food.getHoverName()), "order.accept.give_food");
+                this.speaker.say(Speaker.Priority.REPLY, com.retuzik.dialogue.SpeechArgs.of("item", food.getHoverName()), "order.accept.give_food");
             }
             case GIVE_ALL -> {
                 int n = 0;
@@ -408,16 +408,16 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                     }
                 }
                 this.inventory.storage.setChanged();
-                this.speaker.say(Speaker.Priority.URGENT, new com.retuzik.dialogue.SpeechArgs().count(n), "order.accept.give_all");
+                this.speaker.say(Speaker.Priority.REPLY, new com.retuzik.dialogue.SpeechArgs().count(n), "order.accept.give_all");
             }
             case SCOUT -> this.speak(this.scoutReport());
             case QUIET -> {
-                this.speaker.say(Speaker.Priority.URGENT, "order.accept.quiet");
+                this.speaker.say(Speaker.Priority.REPLY, "order.accept.quiet");
                 this.muted = true;
             }
             case SPEAK -> {
                 this.muted = false;
-                this.speaker.say(Speaker.Priority.URGENT, "order.accept.speak");
+                this.speaker.say(Speaker.Priority.REPLY, "order.accept.speak");
             }
             default -> {}
         }
@@ -550,17 +550,17 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 + 0.15f * pers.sociability - 0.3f * em.get(com.retuzik.mind.Emotion.IRRITATION) - 0.4f * em.get(com.retuzik.mind.Emotion.FEAR);
         this.getLookControl().setLookAt(player);
         if (this.mind.isOffended()) {
-            this.speaker.say(Speaker.Priority.URGENT, "plans.refuse.offended", "plans.refuse");
+            this.speaker.say(Speaker.Priority.REPLY, "plans.refuse.offended", "plans.refuse");
             return;
         }
         if (will < 0.12f) {
-            this.speaker.say(Speaker.Priority.URGENT, em.get(com.retuzik.mind.Emotion.FEAR) > 0.4f ? "plans.refuse.scared" : null,
+            this.speaker.say(Speaker.Priority.REPLY, em.get(com.retuzik.mind.Emotion.FEAR) > 0.4f ? "plans.refuse.scared" : null,
                     rel.trust < 0.2f ? "plans.refuse.shy" : null, "plans.refuse");
             return;
         }
         var list = this.plans.active();
         if (list.isEmpty()) {
-            this.speaker.say(Speaker.Priority.URGENT, "plans.none");
+            this.speaker.say(Speaker.Priority.REPLY, "plans.none");
             return;
         }
         int n = will < 0.3f ? 1 : Math.min(3, list.size());
@@ -572,7 +572,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         this.plans.toldAt = this.level().getGameTime();
         rel.addAttachment(0.003f);
-        this.speaker.say(Speaker.Priority.URGENT, com.retuzik.dialogue.SpeechArgs.of("thing", things),
+        this.speaker.say(Speaker.Priority.REPLY, com.retuzik.dialogue.SpeechArgs.of("thing", things),
                 n < list.size() ? "plans.tell.partial" : null, "plans.tell");
     }
 
@@ -582,12 +582,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         var rel = this.mind.relationship(player);
         this.getLookControl().setLookAt(player);
         if (!this.mind.isOffended()) {
-            this.speaker.say(Speaker.Priority.URGENT, "apology.nothing");
+            this.speaker.say(Speaker.Priority.REPLY, "apology.nothing");
             return;
         }
         long now = this.level().getGameTime();
         if (now - this.lastApology < 200) {
-            this.speaker.say(Speaker.Priority.URGENT, "apology.too_often");
+            this.speaker.say(Speaker.Priority.REPLY, "apology.too_often");
             return;
         }
         this.lastApology = now;
@@ -598,11 +598,11 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.apologies = 0;
             rel.addTrust(0.03f);
             this.mind.emotions.add(com.retuzik.mind.Emotion.AFFECTION, 0.3f);
-            this.speaker.say(Speaker.Priority.URGENT, "apology.accepted");
+            this.speaker.say(Speaker.Priority.REPLY, "apology.accepted");
         } else {
             this.apologies++;
             this.mind.soften(0.5f);
-            this.speaker.say(Speaker.Priority.URGENT, "apology.partial");
+            this.speaker.say(Speaker.Priority.REPLY, "apology.partial");
         }
     }
 
@@ -615,7 +615,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.mind.relationship(player).addAttachment(0.002f);
         this.getLookControl().setLookAt(player);
         var e = this.getExpression();
-        this.speaker.say(Speaker.Priority.URGENT, "talk." + e.key(), "recall", "memory_talk", "talk", "chatter");
+        this.speaker.say(Speaker.Priority.REPLY, "talk." + e.key(), "recall", "memory_talk", "talk", "chatter");
     }
 
     /** Знімок стану для екранів (надсилається гравцю, що відкрив меню). */

@@ -164,10 +164,33 @@ public class GatherActivity extends Activity {
         }
     }
 
+    /** Основа дерева, яке рубає зараз (щоб дорубати й верх, коли низ уже зрубано). */
+    @Nullable
+    private BlockPos treeBase;
+
     // ------------------------------------------------------------ пошук цілі
     private boolean findTarget(Brain b) {
         Level level = b.cat.level();
         BlockPos c = b.cat.blockPosition();
+        if (this.mode == Mode.WOOD && this.treeBase != null && !this.skip.containsKey(this.treeBase)) {
+            // недорубане дерево: колоди над пеньком, що лишилися в кроні
+            for (int dy = 0; dy <= 12; dy++) {
+                BlockPos q = this.treeBase.above(dy);
+                if (level.getBlockState(q).is(BlockTags.LOGS)) {
+                    List<BlockPos> rest = this.treeLogs(level, q);
+                    if (!this.canClimbTree(b)) {
+                        int top = this.treeBase.getY() + 5;
+                        rest = new ArrayList<>(rest.stream().filter(p -> p.getY() <= top).toList());
+                    }
+                    if (!rest.isEmpty()) {
+                        this.queue.addAll(rest);
+                        return true;
+                    }
+                    break;
+                }
+            }
+            this.treeBase = null;
+        }
         int r = 12 + b.cat.skills().level(Skill.EXPLORATION);
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
@@ -244,6 +267,7 @@ public class GatherActivity extends Activity {
             return false;
         }
         if (this.mode == Mode.WOOD) {
+            this.treeBase = best;
             this.tunnel = false;
             this.tunnelSteps = 0;
             this.tunnelBest = Double.MAX_VALUE;
@@ -482,8 +506,11 @@ public class GatherActivity extends Activity {
                 }
                 return true;
             }
-            b.cat.movement().moveTo(this.stand, b.speed(1.0), 0.6);
+            b.cat.movement().moveTo(this.stand, b.speed(1.0), 0.3);
             this.stuckTicks = 0;
+        } else if (b.cat.movement().hasArrived() && this.stuckTicks > 20) {
+            // дійшов, а не дістає — ще ближче до самої колоди
+            b.cat.movement().moveTo(target, b.speed(0.8), 1.2);
         }
         if (++this.stuckTicks > 200) {
             // підійти не вдається: спершу спробувати прорубатися крізь листя, інакше — пояснити й узяти інше
@@ -600,6 +627,7 @@ public class GatherActivity extends Activity {
         BlockPos base = log;
         for (BlockPos q : this.queue) if (q.getY() < base.getY()) base = q;
         this.skip.put(base.immutable(), b.cat.level().getGameTime() + 6000);
+        if (this.treeBase != null) this.skip.put(this.treeBase, b.cat.level().getGameTime() + 6000);
         this.skip.put(log.immutable(), b.cat.level().getGameTime() + 6000);
     }
 
@@ -733,7 +761,8 @@ public class GatherActivity extends Activity {
             BlockState floor = level.getBlockState(p.below());
             if (floor.getCollisionShape(level, p.below()).isEmpty() || !level.getFluidState(p).isEmpty()) continue;
             Vec3 eye = new Vec3(p.getX() + 0.5, p.getY() + b.cat.getEyeHeight(), p.getZ() + 0.5);
-            if (eye.distanceTo(Vec3.atCenterOf(target)) > 4.3) continue;
+            // із запасом: кіт рідко стає точно в центр блока
+            if (eye.distanceTo(Vec3.atCenterOf(target)) > 3.8) continue;
             double d = p.distSqr(b.cat.blockPosition());
             if (d < bd) {
                 bd = d;

@@ -756,6 +756,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.speaker.say(Speaker.Priority.URGENT, "near_death");
     }
 
+    private Expression computeExpression() {
         if (this.expressionOverride != null) return this.expressionOverride;
         var perc = this.brain.perception;
         return this.mind.chooseExpression(perc.player != null && perc.playerDist < 8);

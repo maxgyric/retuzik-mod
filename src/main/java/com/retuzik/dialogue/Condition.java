@@ -28,6 +28,12 @@ import java.util.function.Predicate;
  *   "memory": {"fed": 10}                       — подія траплялась щонайменше N разів
  *   "memoryMax": {"fed": 2}                     — і не більше N разів
  *   "recent": "hurt_by_player"                  — подія була за останні ~5 хв
+ *   "stage": 3 / "stageMax": 2                  — етап пригод гравця (0..6)
+ *   "journal": ["entered_dimension:minecraft:the_nether"] — у памʼяті є такий «перший раз»
+ *   "skill": {"combat": 3}                      — навичка щонайменше такого рівня
+ *   "knows": ["item:minecraft:diamond"]         — уже знає річ (хоч раз бачив)
+ *   "home": true                                — знайшов дім (false — ще ні)
+ *   "count": 32                                 — «скільки» в підстановці {count} не менше
  */
 public final class Condition {
     public static final Condition ALWAYS = new Condition(List.of());
@@ -117,6 +123,28 @@ public final class Condition {
                 MemoryEvent ev = MemoryEvent.byKey(k);
                 if (ev != null) l.add(c -> c.memory().recentlyHappened(ev, c.gameTime(), 6000));
             }
+        }
+        num(o, "stage", v -> c -> c.cat().progressStage() >= v, l);
+        num(o, "stageMax", v -> c -> c.cat().progressStage() <= v, l);
+        num(o, "count", v -> c -> c.args().count >= v, l);
+        if (o.has("journal")) {
+            List<String> keys = strings(o.get("journal"));
+            l.add(c -> keys.stream().allMatch(k -> c.memory().hasFirstKey(k)));
+        }
+        if (o.has("skill")) {
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("skill").entrySet()) {
+                com.retuzik.skill.Skill sk = com.retuzik.skill.Skill.byKey(e.getKey());
+                int v = e.getValue().getAsInt();
+                if (sk != null) l.add(c -> c.cat().skills().level(sk) >= v);
+            }
+        }
+        if (o.has("knows")) {
+            List<String> keys = strings(o.get("knows"));
+            l.add(c -> keys.stream().allMatch(k -> c.cat().knowledge().knows(k, com.retuzik.knowledge.KnowledgeLevel.NOTICED)));
+        }
+        if (o.has("home")) {
+            boolean want = o.get("home").getAsBoolean();
+            l.add(c -> (c.cat().places().home() != null) == want);
         }
         return l.isEmpty() ? ALWAYS : new Condition(l);
     }

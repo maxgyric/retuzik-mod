@@ -58,6 +58,13 @@ public final class RetuzikCommands {
                                 .executes(RetuzikCommands::gotoPos)))
                 .then(Commands.literal("come").executes(RetuzikCommands::come))
                 .then(Commands.literal("info").executes(RetuzikCommands::info))
+                .then(Commands.literal("chat")
+                        .then(Commands.literal("on").executes(c -> chat(c, true)))
+                        .then(Commands.literal("off").executes(c -> chat(c, false))))
+                .then(Commands.literal("say")
+                        .then(Commands.argument("category", StringArgumentType.greedyString())
+                                .executes(RetuzikCommands::sayCategory)))
+                .then(Commands.literal("journal").executes(RetuzikCommands::journal))
                 .then(Commands.literal("set")
                         .then(Commands.argument("what", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(SETTABLE, b))
@@ -151,6 +158,43 @@ public final class RetuzikCommands {
         sb.append(String.format(Locale.ROOT, "Рух: %s; складних місць %d, застрягань %d, телепортів %d",
                 cat.movement().status(), cat.getNavMemory().hardSpotCount(), cat.getNavMemory().stuckEvents(),
                 cat.getNavMemory().teleports()));
+        String text = sb.toString();
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int chat(CommandContext<CommandSourceStack> c, boolean on) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        cat.setSpeechToChat(on);
+        c.getSource().sendSuccess(() -> Component.literal(on ? "Репліки дублюються в чат." : "Репліки лише над головою."), false);
+        return 1;
+    }
+
+    private static int sayCategory(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        String cat0 = StringArgumentType.getString(c, "category");
+        boolean ok = cat.speaker().say(com.retuzik.dialogue.Speaker.Priority.URGENT, cat0);
+        if (!ok) {
+            c.getSource().sendFailure(Component.literal("Немає доречної репліки в «" + cat0 + "» (або кулдаун). Категорій: "
+                    + com.retuzik.dialogue.DialogueLibrary.categories() + ", реплік: " + com.retuzik.dialogue.DialogueLibrary.totalLines()));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int journal(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return fail(c.getSource());
+        var j = cat.memory().journal();
+        StringBuilder sb = new StringBuilder("§eЖурнал пригод Ретузіка§r (" + j.size() + " записів):");
+        for (int i = Math.max(0, j.size() - 12); i < j.size(); i++) {
+            var e = j.get(i);
+            long day = e.time() / 24000 + 1;
+            sb.append("\n День ").append(day).append(": ").append(e.type().label);
+            if (!e.subject().isEmpty() && e.subject().length() < 30) sb.append(" (").append(e.subject()).append(")");
+        }
         String text = sb.toString();
         c.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;

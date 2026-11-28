@@ -28,6 +28,8 @@ public final class RetuzikMod {
         modBus.addListener(ModItems::onCreativeTabs);
 
         NeoForge.EVENT_BUS.addListener(RetuzikCommands::register);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent e) ->
+                e.addListener(new com.retuzik.dialogue.DialogueLibrary()));
 
         LOGGER.info("Ретузік завантажується");
     }

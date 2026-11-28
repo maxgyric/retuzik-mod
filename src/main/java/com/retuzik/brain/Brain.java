@@ -101,7 +101,10 @@ public final class Brain {
         this.current = next;
         this.currentScore = score;
         this.mind().dozing = false;
-        if (next != null) next.start(this);
+        if (next != null) {
+            next.start(this);
+            this.cat.onActivityStarted(next.id);
+        }
     }
 
     public void stopAll() {

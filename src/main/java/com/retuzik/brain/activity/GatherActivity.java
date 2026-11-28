@@ -121,6 +121,17 @@ public class GatherActivity extends Activity {
                     BlockState s = level.getBlockState(m);
                     if (this.mode == Mode.WOOD) {
                         if (!s.is(BlockTags.LOGS) || !this.isTreeBase(level, m)) continue;
+                        // дерево біля лави — ні; над водою — лише якщо не боїться води (або не дуже обережний)
+                        if (lavaNear(level, m)) {
+                            reasonCant = "lava";
+                            cantState = s;
+                            continue;
+                        }
+                        if (waterAround(level, m) && b.cat.skills().level(Skill.SWIMMING) < 1 && b.personality().caution > 0.5f) {
+                            reasonCant = "water";
+                            cantState = s;
+                            continue;
+                        }
                     } else {
                         if (!s.is(Tags.Blocks.ORES) || !exposed(level, m)) continue;
                         String why = this.whyCantMine(b, s);
@@ -211,6 +222,16 @@ public class GatherActivity extends Activity {
             if (n.isAir() || !n.isSolidRender(level, p.relative(d))) return true;
         }
         return false;
+    }
+
+    /** Дерево серед води (острівець, берег): з трьох-чотирьох боків вода. */
+    private static boolean waterAround(Level level, BlockPos p) {
+        int n = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (level.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)
+                    || level.getFluidState(p.relative(d).below()).is(net.minecraft.tags.FluidTags.WATER)) n++;
+        }
+        return n >= 3;
     }
 
     private static boolean lavaNear(Level level, BlockPos p) {

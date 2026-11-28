@@ -95,6 +95,24 @@ public final class CatInventory {
     }
 
     // ------------------------------------------------------------ їжа
+    /** Непотрібний будівельний блок (ним можна підкласти собі під лапи чи закласти яму). */
+    public static boolean isJunkBlock(ItemStack s) {
+        if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        var b = bi.getBlock();
+        return b == net.minecraft.world.level.block.Blocks.DIRT || b == net.minecraft.world.level.block.Blocks.COBBLESTONE
+                || b == net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE || b == net.minecraft.world.level.block.Blocks.NETHERRACK
+                || b == net.minecraft.world.level.block.Blocks.STONE || b == net.minecraft.world.level.block.Blocks.ANDESITE
+                || b == net.minecraft.world.level.block.Blocks.DIORITE || b == net.minecraft.world.level.block.Blocks.GRANITE
+                || b == net.minecraft.world.level.block.Blocks.TUFF || b == net.minecraft.world.level.block.Blocks.DEEPSLATE
+                || b == net.minecraft.world.level.block.Blocks.BLACKSTONE || b == net.minecraft.world.level.block.Blocks.COARSE_DIRT
+                || b == net.minecraft.world.level.block.Blocks.ROOTED_DIRT || b == net.minecraft.world.level.block.Blocks.END_STONE
+                || b == net.minecraft.world.level.block.Blocks.MUD || b == net.minecraft.world.level.block.Blocks.BASALT;
+    }
+
+    public int junkBlockSlot() {
+        return this.find(CatInventory::isJunkBlock);
+    }
+
     public static boolean isSafeFood(ItemStack s) {
         if (!s.has(DataComponents.FOOD)) return false;
         return !(s.is(Items.ROTTEN_FLESH) || s.is(Items.SPIDER_EYE) || s.is(Items.POISONOUS_POTATO)

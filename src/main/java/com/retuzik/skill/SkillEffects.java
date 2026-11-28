@@ -27,6 +27,7 @@ public final class SkillEffects {
     private static final ResourceLocation TOUGH = RetuzikMod.id("tough");
     private static final ResourceLocation STRENGTH = RetuzikMod.id("combat_strength");
     private static final ResourceLocation RUNNER = RetuzikMod.id("runner");
+    private static final ResourceLocation DOLPHIN = RetuzikMod.id("dolphin");
 
     private SkillEffects() {}
 
@@ -48,8 +49,33 @@ public final class SkillEffects {
         modifier(cat.getAttribute(Attributes.ATTACK_DAMAGE), STRENGTH, dmg);
         // Навігація 8 «Бігун»: +10% швидкості
         modifier(cat.getAttribute(Attributes.MOVEMENT_SPEED), RUNNER, has(cat, Skill.NAVIGATION, "runner") ? 0.025 : 0);
-        // Плавання 2: вода вже не лякає при виборі шляху
-        cat.setPathfindingMalus(PathType.WATER, has(cat, Skill.SWIMMING, "swimmer") ? 1.0f : 4.0f);
+        // Плавання: спершу боїться води й обходить її; «Тримається на воді» — пробує; «Плавець» — плаває охоче
+        boolean floats = has(cat, Skill.SWIMMING, "floats");
+        cat.setPathfindingMalus(PathType.WATER, has(cat, Skill.SWIMMING, "swimmer") ? 1.0f : floats ? 5.0f : 16.0f);
+        cat.setPathfindingMalus(PathType.WATER_BORDER, floats ? 1.0f : 4.0f);
+        modifier(cat.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY), DOLPHIN, has(cat, Skill.SWIMMING, "dolphin") ? 0.5 : 0);
+        if (cat.isInWater() && !floats) {
+            cat.mind().emotions.add(com.retuzik.mind.Emotion.FEAR, 0.12f);
+            cat.gainXp(Skill.SWIMMING, 0.6f);
+            if (cat.getRandom().nextInt(25) == 0) cat.speaker().say(Speaker.Priority.NORMAL, "swim.scared");
+        }
+        darkness(cat);
+        // Будівництво 6: у темряві ставить факел, якщо має
+        if (has(cat, Skill.BUILDING, "torch") && cat.tickCount % 100 == 0) placeTorch(cat);
+        // Спритність: стрибає від радості
+        if (has(cat, Skill.ACROBATICS, "hop") && cat.onGround() && cat.getNavigation().isDone()
+                && cat.mind().emotions.get(com.retuzik.mind.Emotion.JOY) > 0.6f && cat.getRandom().nextInt(5) == 0
+                && cat.getPosture() == RetuzikEntity.POSTURE_STAND) {
+            cat.hop();
+            cat.gainXp(Skill.ACROBATICS, 0.3f);
+        }
+        // Відвага 1: страх ворогів спадає швидше
+        if (has(cat, Skill.BRAVERY, "steady")) {
+            var em = cat.mind().emotions;
+            em.set(com.retuzik.mind.Emotion.FEAR, em.get(com.retuzik.mind.Emotion.FEAR) * 0.9f);
+        }
+        // Скритність: присів поблизу ворогів (задкує, крадеться)
+        if (cat.isCrouching() && cat.brain().perception.threat > 0.05f) cat.gainXp(Skill.STEALTH, 0.3f);
         // Навігація 5 «Шукач шляху»: обходить довші перепони
         cat.getNavigation().setMaxVisitedNodesMultiplier(has(cat, Skill.NAVIGATION, "pathfinder") ? 2.5f : 1.5f);
         // Виживання 6: сам вдягає кращу броню з рюкзака
@@ -69,6 +95,37 @@ public final class SkillEffects {
             // Дружба 6: поруч із тобою загоюється швидше
             if (has(cat, Skill.FRIENDSHIP, "devoted") && cat.brain().perception.playerDist < 8 && cat.tickCount % 80 == 0
                     && cat.getHealth() < cat.getMaxHealth()) cat.heal(1f);
+        }
+    }
+
+    /** Боїться темряви (не вдома, не уві сні); Відвага зменшує страх, «Темрява не страшна» — знімає. */
+    private static void darkness(RetuzikEntity cat) {
+        if (cat.brain().sleeping || cat.isIncapacitated()) return;
+        int light = cat.level().getMaxLocalRawBrightness(cat.blockPosition().above());
+        if (light > 4) return;
+        var home = cat.places().home();
+        if (home != null && home.dimension().equals(cat.level().dimension()) && home.pos().distSqr(cat.blockPosition()) < 10 * 10) return;
+        cat.gainXp(Skill.BRAVERY, 0.25f);
+        if (has(cat, Skill.BRAVERY, "dark_ok")) {
+            if (cat.getRandom().nextInt(400) == 0) cat.speaker().say(Speaker.Priority.CHATTER, "dark.brave");
+            return;
+        }
+        float k = (has(cat, Skill.BRAVERY, "steady") ? 0.5f : 1f) * (1.15f - cat.mind().personality().courage);
+        cat.mind().emotions.add(com.retuzik.mind.Emotion.FEAR, 0.05f * k);
+        boolean playerNear = cat.brain().perception.player != null && cat.brain().perception.playerDist < 6;
+        if (cat.getRandom().nextInt(playerNear ? 90 : 40) == 0) {
+            cat.speaker().say(Speaker.Priority.NORMAL, playerNear ? "dark.scared_with_you" : null, "dark.scared");
+        }
+    }
+
+    private static void placeTorch(RetuzikEntity cat) {
+        BlockPos feet = cat.blockPosition();
+        if (cat.level().getMaxLocalRawBrightness(feet) > 3 || !cat.onGround()) return;
+        int slot = cat.inventory().find(st -> st.is(net.minecraft.world.item.Items.TORCH));
+        if (slot < 0) return;
+        if (cat.placeBlock(feet, Blocks.TORCH.defaultBlockState(), slot)) {
+            cat.gainXp(Skill.BUILDING, 1);
+            if (cat.getRandom().nextInt(3) == 0) cat.speaker().say(Speaker.Priority.CHATTER, "build.torch");
         }
     }
 

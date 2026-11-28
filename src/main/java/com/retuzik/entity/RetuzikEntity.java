@@ -155,6 +155,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     /** Скільки пройшов від останнього відпочинку (блоків). */
     public float walkedSinceRest;
     private int bedScanIn = 60;
+    private float walkedForXp;
     private Expression lastComputedExpr = Expression.NEUTRAL;
     /** Що лежало в інвентарі, коли гравець його відкрив (щоб помітити подарунки й узяте). */
     @Nullable
@@ -457,6 +458,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void clearOrder() {
         if (!this.orderState.is(com.retuzik.order.Order.FREE)) {
             this.memory.record(MemoryEvent.ORDER_DONE, this.orderState.order.key(), this.level().getGameTime(), false);
+            this.gainXp(com.retuzik.skill.Skill.INDEPENDENCE, 1);
         }
         this.orderState.clear();
     }
@@ -628,6 +630,46 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.speaker.say(Speaker.Priority.URGENT, "faint.fall");
         this.mind.dozing = true;
         this.memory.record(MemoryEvent.NEAR_DEATH, "exhaustion", this.level().getGameTime(), false);
+    }
+
+    // ------------------------------------------------------------ ставити блоки (як гравець)
+    /** Поставити непотрібний блок з рюкзака в pos (стовп, місток). */
+    public boolean placeJunkBlock(net.minecraft.core.BlockPos pos) {
+        int slot = this.inventory.junkBlockSlot();
+        if (slot < 0) return false;
+        ItemStack st = this.inventory.storage.getItem(slot);
+        if (!(st.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        return this.placeBlock(pos, bi.getBlock().defaultBlockState(), slot);
+    }
+
+    /** Поставити блок зі слота рюкзака, якщо місце вільне (не на інших істотах). */
+    public boolean placeBlock(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state, int slot) {
+        var level = this.level();
+        if (!com.retuzik.config.RetuzikConfig.flag(com.retuzik.config.RetuzikConfig.BREAK_BLOCKS, true)) return false;
+        if (!level.getBlockState(pos).canBeReplaced() || !state.canSurvive(level, pos)) return false;
+        var box = new net.minecraft.world.phys.AABB(pos);
+        if (!level.getEntities(this, box, e -> !(e instanceof net.minecraft.world.entity.item.ItemEntity) && e.blocksBuilding).isEmpty()) return false;
+        if (this.getBoundingBox().intersects(box)) return false;
+        level.setBlock(pos, state, 3);
+        var snd = state.getSoundType(level, pos, this);
+        level.playSound(null, pos, snd.getPlaceSound(), net.minecraft.sounds.SoundSource.NEUTRAL, (snd.getVolume() + 1) / 2f, snd.getPitch() * 0.8f);
+        this.inventory.storage.getItem(slot).shrink(1);
+        this.inventory.storage.setChanged();
+        this.swing(InteractionHand.MAIN_HAND);
+        return true;
+    }
+
+    /** Стрибнути (від радості чи щоб кудись дістати). */
+    public void hop() {
+        if (this.onGround()) this.jumpFromGround();
+    }
+
+    /** Спритність 7: мʼякше приземлення. */
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        if (distance > 3 && !this.level().isClientSide) this.gainXp(com.retuzik.skill.Skill.ACROBATICS, 1);
+        float m = com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.ACROBATICS, "soft_landing") ? multiplier * 0.5f : multiplier;
+        return super.causeFallDamage(distance, m, source);
     }
 
     // ------------------------------------------------------------ віддати здобуте
@@ -882,7 +924,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         switch (this.mind.tickEpisode()) {
             case com.retuzik.mind.Mind.EP_ANGRY -> this.speaker.say(Speaker.Priority.URGENT, "hurt.angry");
-            case com.retuzik.mind.Mind.EP_OFFENDED -> this.speaker.say(Speaker.Priority.URGENT, "hurt.offended");
+            case com.retuzik.mind.Mind.EP_OFFENDED -> {
+                if (com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.FRIENDSHIP, "forgiving")) this.mind.soften(0.5f);
+                this.speaker.say(Speaker.Priority.URGENT, "hurt.offended");
+            }
             case com.retuzik.mind.Mind.EP_FORGIVEN -> this.speaker.say(Speaker.Priority.NORMAL, "offended.forgive");
             default -> {}
         }
@@ -920,6 +965,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.mind.tickSecond(moved, resting && !sleeping, sleeping || this.faintTicks > 0, perc.night, playerNear, perc.threat);
         if (resting || sleeping) this.walkedSinceRest = Math.max(0, this.walkedSinceRest - 20);
         else this.walkedSinceRest += moved;
+        // навігація росте від пройденої дороги
+        this.walkedForXp += moved;
+        if (this.walkedForXp >= 150) {
+            this.walkedForXp -= 150;
+            this.gainXp(com.retuzik.skill.Skill.NAVIGATION, 2);
+        }
         this.tickExhaustion(now0());
         if (playerNear) {
             this.mind.relationship(perc.player).tickTogether(20);
@@ -951,6 +1002,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.lastScaryType = perc.scariest.getType();
             String type = typeKey(this.lastScaryType);
             this.memory.record(MemoryEvent.SAW_MOB, type, now);
+            this.gainXp(com.retuzik.skill.Skill.PERCEPTION, 0.5f);
             // перша зустріч — окрема реакція з системи пізнання (WorldObserver); тут — «знову він»
             if (this.knowledge.commented("mob:" + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(this.lastScaryType))) {
                 this.speaker.say(Speaker.Priority.NORMAL, "mob." + type, "danger");
@@ -961,7 +1013,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         // балачки без приводу — коли спокійно й гравець поруч
         // балачки без приводу — тепер у ContextTalk (говорить про те, що бачить і знає)
         // як у гравця: ситий — потроху лікується, голодний — ні
-        if (this.mind.needs.hunger < 0.6f && this.getHealth() < this.getMaxHealth() && ++this.regenTimer >= 4) {
+        int regenEvery = com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.SURVIVAL, "quick_heal") ? 2 : 4;
+        if (this.mind.needs.hunger < 0.6f && this.getHealth() < this.getMaxHealth() && ++this.regenTimer >= regenEvery) {
             this.regenTimer = 0;
             this.heal(1.0f);
             this.mind.needs.hunger = Math.min(1f, this.mind.needs.hunger + 0.01f);
@@ -1075,7 +1128,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             return;
         }
         if (perc.thundering && !this.wasThundering) {
-            this.mind.onScaryEvent(0.35f);
+            if (!com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.BRAVERY, "thunder")) this.mind.onScaryEvent(0.35f);
+            this.gainXp(com.retuzik.skill.Skill.BRAVERY, 3);
             this.memory.record(MemoryEvent.THUNDER, "", now);
             this.speaker.say(Speaker.Priority.NORMAL, "weather.thunder");
         } else if (perc.raining && !this.wasRaining) {

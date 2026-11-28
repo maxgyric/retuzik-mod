@@ -17,7 +17,8 @@ public enum Skill {
             new Perk("chest_food", 3, 1, "chest"),
             new Perk("home_night", 4, 2, "red_bed"),
             new Perk("armor_self", 6, 3, "iron_chestplate"),
-            new Perk("tough", 8, 4, "totem_of_undying"))),
+            new Perk("tough", 8, 4, "totem_of_undying"),
+            new Perk("quick_heal", 10, 5, "glistering_melon_slice"))),
     FORAGING(Section.SURVIVAL, 0xD9534F, "sweet_berries", List.of(
             new Perk("berries", 0, -1, "sweet_berries"),
             new Perk("stock", 2, 0, "bundle"),
@@ -54,6 +55,12 @@ public enum Skill {
             new Perk("own_craft", 3, 0, "stone_pickaxe"),
             new Perk("tidy", 4, 1, "barrel"),
             new Perk("trusted", 6, 2, "name_tag"))),
+    BUILDING(Section.WORK, 0x8D6E63, "bricks", List.of(
+            new Perk("scaffold", 1, -1, "dirt"),
+            new Perk("bridge", 2, 0, "oak_planks"),
+            new Perk("pillar", 4, 0, "scaffolding"),
+            new Perk("torch", 6, 1, "torch"),
+            new Perk("builder_pro", 8, 2, "bricks"))),
     // ---- Бій
     COMBAT(Section.COMBAT, 0xE04848, "iron_sword", List.of(
             new Perk("first_blow", 1, -1, "wooden_sword"),
@@ -73,9 +80,15 @@ public enum Skill {
             new Perk("pathfinder", 5, 1, "filled_map"),
             new Perk("runner", 8, 2, "feather"))),
     SWIMMING(Section.TRAVEL, 0x2F7FE0, "water_bucket", List.of(
-            new Perk("floats", 0, -1, "oak_boat"),
-            new Perk("swimmer", 2, 0, "kelp"),
-            new Perk("fish_like", 5, 1, "heart_of_the_sea"))),
+            new Perk("floats", 1, -1, "oak_boat"),
+            new Perk("swimmer", 3, 0, "kelp"),
+            new Perk("fish_like", 5, 1, "heart_of_the_sea"),
+            new Perk("dolphin", 8, 2, "nautilus_shell"))),
+    ACROBATICS(Section.TRAVEL, 0x4FC3F7, "rabbit_foot", List.of(
+            new Perk("hop", 0, -1, "slime_ball"),
+            new Perk("gap", 2, 0, "rabbit_foot"),
+            new Perk("long_jump", 5, 1, "feather"),
+            new Perk("soft_landing", 7, 2, "hay_block"))),
     EXPLORATION(Section.TRAVEL, 0x6EC24A, "spyglass", List.of(
             new Perk("wander", 1, -1, "grass_block"),
             new Perk("caves", 3, 0, "torch"),
@@ -92,7 +105,13 @@ public enum Skill {
             new Perk("listens", 3, 0, "lead"),
             new Perk("presents", 4, 1, "chest"),
             new Perk("devoted", 6, 2, "golden_apple"),
-            new Perk("best_friend", 9, 3, "enchanted_golden_apple")));
+            new Perk("forgiving", 7, 2, "cake"),
+            new Perk("best_friend", 9, 3, "enchanted_golden_apple"))),
+    BRAVERY(Section.HEART, 0xFF8A65, "shield", List.of(
+            new Perk("steady", 1, -1, "iron_nugget"),
+            new Perk("thunder", 3, 0, "lightning_rod"),
+            new Perk("dark_ok", 4, 0, "lantern"),
+            new Perk("hero", 7, 2, "totem_of_undying")));
 
     /** Розділ меню навичок. */
     public enum Section {

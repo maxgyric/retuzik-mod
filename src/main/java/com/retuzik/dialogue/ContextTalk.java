@@ -191,8 +191,8 @@ public final class ContextTalk {
         // що ти робиш (будуєш, копаєш…)
         var doing = this.cat.playerWatch().doing();
         if (doing != com.retuzik.knowledge.PlayerWatch.Doing.NONE) {
-            String k = "watch." + doing.name().toLowerCase(java.util.Locale.ROOT);
-            out.add(new Topic(2.2f, () -> this.say(SpeechArgs.NONE, k + ".chat", k + ".progress")));
+            String wk = "watch." + doing.name().toLowerCase(java.util.Locale.ROOT);
+            out.add(new Topic(2.2f, () -> this.say(SpeechArgs.NONE, wk + ".chat", wk + ".progress")));
         }
         if (this.cat.catBed() == null && this.cat.mind().needs.fatigue > 0.4f) {
             out.add(new Topic(0.8f, () -> this.say(SpeechArgs.NONE, "about.no_bed")));

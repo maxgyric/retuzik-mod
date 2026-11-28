@@ -203,6 +203,24 @@ public final class RetuzikEvents {
                 cats.add(c);
             }
             LostPlayerTracker.onPlayerDied(p, cats);
+            return;
+        }
+        // бачив, як ти перемагаєш ворога чи полюєш — вчиться
+        if (e.getSource().getEntity() instanceof Player killer) {
+            boolean monster = dead instanceof net.minecraft.world.entity.monster.Enemy
+                    || dead.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
+            boolean animal = dead instanceof net.minecraft.world.entity.animal.Animal || dead instanceof net.minecraft.world.entity.animal.AbstractFish;
+            for (RetuzikEntity c : watchers(killer, 16)) {
+                if (monster) {
+                    c.gainXp(com.retuzik.skill.Skill.COMBAT, 3);
+                    c.gainXp(com.retuzik.skill.Skill.BRAVERY, 1);
+                    if (c.getRandom().nextInt(3) == 0) c.speaker().say(Speaker.Priority.NORMAL,
+                            com.retuzik.dialogue.SpeechArgs.of("mob", dead.getType().getDescription()), "watch.player_won");
+                } else if (animal) {
+                    c.gainXp(dead instanceof net.minecraft.world.entity.animal.AbstractFish ? com.retuzik.skill.Skill.FISHING
+                            : com.retuzik.skill.Skill.HUNTING, 2);
+                }
+            }
         }
     }
 

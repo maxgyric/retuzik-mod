@@ -82,7 +82,7 @@ public final class PlayerWatch {
                 || b == Blocks.ANVIL || b == Blocks.ENCHANTING_TABLE || b == Blocks.BREWING_STAND || b == Blocks.STONECUTTER) k = Kind.WORKSHOP;
         else if (b instanceof CropBlock || b == Blocks.SUGAR_CANE || b == Blocks.MELON_STEM || b == Blocks.PUMPKIN_STEM
                 || st.is(BlockTags.SAPLINGS)) k = Kind.CROP;
-        else if (st.is(BlockTags.FLOWERS) || st.is(BlockTags.WOOL_CARPETS) || st.is(BlockTags.FLOWER_POTS) || b == Blocks.PAINTING) k = Kind.DECOR;
+        else if (st.is(BlockTags.FLOWERS) || st.is(BlockTags.WOOL_CARPETS) || st.is(BlockTags.FLOWER_POTS)) k = Kind.DECOR;
         else if (b == Blocks.TORCH || b == Blocks.WALL_TORCH || b == Blocks.LANTERN || b == Blocks.GLOWSTONE
                 || b == Blocks.SEA_LANTERN || b == Blocks.SOUL_TORCH || st.is(BlockTags.CANDLES)) k = Kind.LIGHT;
         else if (ContentClassifier.kind(b) == ContentKind.MECHANISM) k = Kind.REDSTONE;
@@ -91,6 +91,8 @@ public final class PlayerWatch {
         if (k == Kind.BUILD && pos.getY() >= p.getBlockY() + 2 && this.count(Kind.BUILD, 1200) >= 8) k = Kind.ROOF;
         this.add(new Act(now(), pos.immutable(), k, b));
         this.react(k, st);
+        // дивиться, як ти будуєш, — і сам потроху вчиться
+        this.cat.gainXp(com.retuzik.skill.Skill.BUILDING, 0.3f);
     }
 
     public void onBroken(Player p, BlockState st, BlockPos pos) {

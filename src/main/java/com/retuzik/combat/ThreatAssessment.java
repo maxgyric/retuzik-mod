@@ -115,6 +115,9 @@ public final class ThreatAssessment {
         float power = ownPower(cat, playerNear) + familiarity(cat, enemy.getType());
         int min = minCombatLevel(enemy);
         int combat = cat.skills().level(Skill.COMBAT);
+        // Відвага 7 «Герой»: коли тобі погано — стає на захист навіть сильнішого ворога
+        var pl = cat.brain().perception.player;
+        if (playerNear && pl != null && pl.getHealth() < 10 && com.retuzik.skill.SkillEffects.has(cat, Skill.BRAVERY, "hero")) combat += 3;
         boolean alone = !playerNear;
         if (min < 0 || combat < min || (alone && combat < 5 && danger > 0.4f)) {
             return danger > 0.35f || enemy instanceof Creeper ? Decision.FLEE : Decision.WARN;

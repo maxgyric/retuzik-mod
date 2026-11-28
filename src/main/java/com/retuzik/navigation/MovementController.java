@@ -47,9 +47,15 @@ public final class MovementController {
     private boolean arrived;
     private String status = "спокій";
     private String lastPathInfo = "";
+    private final Parkour parkour;
 
     public MovementController(RetuzikEntity cat) {
         this.cat = cat;
+        this.parkour = new Parkour(cat);
+    }
+
+    public Parkour parkour() {
+        return this.parkour;
     }
 
     // ------------------------------------------------------------ команди руху
@@ -72,6 +78,7 @@ public final class MovementController {
     }
 
     public void stop() {
+        this.parkour.cancel();
         this.targetEntity = null;
         this.targetPos = null;
         this.cat.getNavigation().stop();
@@ -116,6 +123,11 @@ public final class MovementController {
             return;
         }
         double dist = this.cat.position().distanceTo(goal);
+        if (this.parkour.active()) {
+            this.status = "лізе нагору";
+            this.parkour.tick();
+            return;
+        }
 
         if (dist <= this.stopDist) {
             if (!this.arrived) {
@@ -197,6 +209,13 @@ public final class MovementController {
                 this.lastGoal = Vec3.ZERO; // змусити перебудувати
             }
             case 1 -> {
+                // як гравець: перестрибнути яму, закласти її, вилізти стовпом
+                Vec3 g0 = this.goal();
+                if (g0 != null && this.parkour.tryStart(g0)) {
+                    this.status = "перебирається";
+                    this.repathIn = 20;
+                    return;
+                }
                 this.status = "вибирається";
                 this.cat.getJumpControl().jump();
                 double a = rnd.nextDouble() * Math.PI * 2;

@@ -50,6 +50,8 @@ public class WaryActivity extends Activity {
         }
         b.cat.movement().stop();
         b.cat.getNavigation().stop();
+        b.cat.gainXp(com.retuzik.skill.Skill.STEALTH, 1);
+        b.cat.gainXp(com.retuzik.skill.Skill.BRAVERY, 0.5f);
     }
 
     @Override

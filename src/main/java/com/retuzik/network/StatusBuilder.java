@@ -105,6 +105,28 @@ public final class StatusBuilder {
         }
         t.put("journal", j);
 
+        // рюкзак і спорядження — щоб показати їх у вкладці «Інвентар»
+        var regs = cat.registryAccess();
+        ListTag inv = new ListTag();
+        for (int i = 0; i < cat.inventory().storage.getContainerSize(); i++) {
+            var st = cat.inventory().storage.getItem(i);
+            if (st.isEmpty()) continue;
+            CompoundTag x = new CompoundTag();
+            x.putInt("i", i);
+            x.put("s", st.save(regs));
+            inv.add(x);
+        }
+        t.put("inv", inv);
+        CompoundTag eq = new CompoundTag();
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR) continue;
+            var st = cat.getItemBySlot(slot);
+            if (!st.isEmpty()) eq.put(slot.getName(), st.save(regs));
+        }
+        t.put("equip", eq);
+        t.putBoolean("muted", cat.isMuted());
+        t.putBoolean("offended", cat.mind().isOffended());
+
         var home = cat.places().home();
         t.putBoolean("home", home != null);
         if (home != null && home.dimension().equals(cat.level().dimension())) {

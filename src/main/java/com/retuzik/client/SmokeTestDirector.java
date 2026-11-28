@@ -58,12 +58,13 @@ public final class SmokeTestDirector {
             new Shot("20_speech", Expression.HAPPY, 0, 3.0f, 1.3f, "speak", false, 20),
             new Shot("21_equipment", Expression.CURIOUS, 35, 2.6f, 0.9f, "equip", false, 20),
             new Shot("22_equipment_side", Expression.NEUTRAL, 100, 2.6f, 0.9f, null, false, 20),
-            new Shot("22b_held_variants", Expression.NEUTRAL, -90, 5.5f, 0.9f, "variants", false, 30),
+            new Shot("22b_held_side", Expression.NEUTRAL, -90, 2.6f, 0.9f, null, false, 20),
             new Shot("23_menu_orders", Expression.HAPPY, 0, 3.0f, 1.0f, "menu:0", false, 30),
             new Shot("24_menu_status", Expression.CALM, 0, 3.0f, 1.0f, "menu:1", false, 30),
             new Shot("25_menu_skills", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:2", false, 30),
             new Shot("26_menu_knowledge", Expression.CURIOUS, 0, 3.0f, 1.0f, "menu:3", false, 30),
             new Shot("27_menu_journal", Expression.NEUTRAL, 0, 3.0f, 1.0f, "menu:4", false, 30),
+            new Shot("27b_menu_inventory", Expression.HAPPY, 0, 3.0f, 1.0f, "menu:5", false, 30),
             new Shot("28_inventory", Expression.CUTE, 0, 3.0f, 1.0f, "inventory", false, 30));
 
     private static boolean active;
@@ -147,27 +148,15 @@ public final class SmokeTestDirector {
                             cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 12));
                             cat.skills().setLevel(com.retuzik.skill.Skill.GATHERING, 3);
                             cat.skills().setLevel(com.retuzik.skill.Skill.COMBAT, 2);
+                            cat.skills().setLevel(com.retuzik.skill.Skill.SURVIVAL, 4);
+                            cat.skills().setLevel(com.retuzik.skill.Skill.FORAGING, 3);
+                            cat.skills().setLevel(com.retuzik.skill.Skill.FRIENDSHIP, 5);
+                            cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SWEET_BERRIES, 9));
+                            cat.inventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
                             cat.knowledge().raise("recipe:minecraft:wooden_pickaxe", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
                             cat.knowledge().raise("recipe:minecraft:stick", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
                             cat.observer().seeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
                                     com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
-                        } else if ("variants".equals(cur.action())) {
-                            ServerLevel lvl = mc.getSingleplayerServer().overworld();
-                            cat.setCustomName(net.minecraft.network.chat.Component.literal("v0"));
-                            cat.setCustomNameVisible(true);
-                            for (int i = 1; i < 4; i++) {
-                                RetuzikEntity c = ModEntities.RETUZIK.get().create(lvl);
-                                if (c == null) continue;
-                                c.moveTo(catPos.x, catPos.y, catPos.z + (i == 1 ? -1.3 : (i - 1) * 1.3), 180, 0);
-                                c.setYHeadRot(180);
-                                c.setYBodyRot(180);
-                                c.setNoAi(true);
-                                c.setCustomName(net.minecraft.network.chat.Component.literal("v" + i));
-                                c.setCustomNameVisible(true);
-                                c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
-                                c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH));
-                                lvl.addFreshEntity(c);
-                            }
                         } else if ("inventory".equals(cur.action())) {
                             var sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
                             cat.openInventoryFor(sp);
@@ -197,13 +186,6 @@ public final class SmokeTestDirector {
             return;
         }
         applyShot(mc, SHOTS.get(shotIndex));
-    }
-
-    /** Лише для CI: варіант трансформації предмета в руці за іменем кота «vN». */
-    public static int heldVariant(RetuzikEntity cat) {
-        if (!active || cat.getCustomName() == null) return 0;
-        String n = cat.getCustomName().getString();
-        return n.length() == 2 && n.charAt(0) == 'v' ? n.charAt(1) - '0' : 0;
     }
 
     private static void spawnCat(Minecraft mc) {

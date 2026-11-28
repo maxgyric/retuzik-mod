@@ -47,9 +47,9 @@ public final class Brain {
         this.cat = cat;
         // порядок не важливий — вирішують оцінки; тут лише перелік усього, що він уміє
         this.activities = List.of(
-                new BossEvadeActivity(), new FleeActivity(), new FightActivity(), new SeekFoodActivity(),
+                new BossEvadeActivity(), new FleeActivity(), new com.retuzik.brain.activity.WaryActivity(), new FightActivity(), new SeekFoodActivity(),
                 new HuntActivity(), new com.retuzik.brain.activity.FoodGatherActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
-                new ShelterActivity(), new RestActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
+                new ShelterActivity(), new RestActivity(), new com.retuzik.brain.activity.SleepActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
                 new GatherActivity(GatherActivity.Mode.ORE), new CraftActivity(), new CollectItemsActivity(),
                 new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new ExploreActivity(),
                 new IdleActivity());

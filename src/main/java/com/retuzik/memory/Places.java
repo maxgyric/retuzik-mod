@@ -22,7 +22,7 @@ import java.util.Locale;
  */
 public final class Places {
     public enum Kind {
-        HOME, BED, CHEST, CRAFTING_TABLE, FURNACE, PORTAL, DANGER, ORE, REST, INTERESTING;
+        HOME, BED, CHEST, CRAFTING_TABLE, FURNACE, PORTAL, DANGER, ORE, REST, INTERESTING, CAT_BED;
 
         public String key() {
             return name().toLowerCase(Locale.ROOT);

@@ -83,10 +83,26 @@ public final class MindGameTests {
 
     @GameTest(template = "floor5", timeoutTicks = 120)
     public static void dozesWhenExhausted(GameTestHelper h) {
+        // без свого ліжка не спить: на межі сил падає непритомний (очі закриті)
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
-        cat.mind().needs.fatigue = 0.95f;
-        within(h, "dozesWhenExhausted", 100, () -> "rest".equals(cat.brain().currentId()) && cat.getExpression() == Expression.SLEEPING,
-                () -> "Не задрімав: заняття " + cat.brain().currentLabel() + ", вираз " + cat.getExpression().key());
+        cat.mind().needs.fatigue = 1f;
+        h.runAfterDelay(5, () -> cat.faintFromExhaustion(3));
+        within(h, "faintsWhenExhausted", 30, () -> cat.isFainted() && cat.getPosture() == RetuzikEntity.POSTURE_FAINT
+                        && cat.getExpression() == Expression.SLEEPING,
+                () -> "Не знепритомнів: поза " + cat.getPosture() + ", вираз " + cat.getExpression().key());
+    }
+
+    /** Спить лише у своєму білому ліжку: іде до нього, лягає, закриває очі. */
+    @GameTest(template = "floor5", timeoutTicks = 200)
+    public static void sleepsOnCatBed(GameTestHelper h) {
+        h.setBlock(new net.minecraft.core.BlockPos(4, 2, 4), com.retuzik.registry.ModBlocks.CAT_BED.get());
+        RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 1, 2, 1);
+        cat.mind().needs.fatigue = 0.92f;
+        cat.mind().needs.hunger = 0.1f;
+        h.runAfterDelay(2, cat::scanForCatBed);
+        within(h, "sleepsOnCatBed", 190, () -> "sleep".equals(cat.brain().currentId()) && cat.getPosture() == RetuzikEntity.POSTURE_SLEEP
+                        && cat.getExpression() == Expression.SLEEPING,
+                () -> "Не ліг спати: заняття " + cat.brain().currentLabel() + ", поза " + cat.getPosture() + ", ліжко " + cat.catBed());
     }
 
     @GameTest(template = "floor5", timeoutTicks = 20)

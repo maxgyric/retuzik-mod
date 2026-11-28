@@ -96,17 +96,12 @@ public class GoHomeActivity extends Activity {
             b.cat.observer().resetTravel();
             if (b.order().is(Order.HOME)) b.cat.gainXp(Skill.SURVIVAL, 2);
         }
-        if (b.perception.night && b.perception.threat < 0.05f && b.needs().fatigue > 0.15f) {
-            if (!b.mind().dozing) {
-                b.mind().dozing = true;
-                b.cat.memory().record(MemoryEvent.SLEPT_IN_BED, "", b.cat.level().getGameTime(), this.bed != null);
-                b.cat.speaker().say(Speaker.Priority.NORMAL, this.bed != null ? "sleep.bed" : "sleep.home");
-            }
-            b.sleeping = true;
-            return true;
-        }
+        // спати піде заняття «sleep» (лише у своєму ліжку); тут — просто чекає вдома
         b.mind().dozing = false;
         b.sleeping = false;
+        if (b.perception.night && b.cat.catBed() == null && b.cat.tickCount % 2400 == 0) {
+            b.cat.speaker().say(Speaker.Priority.NORMAL, "sleep.no_bed");
+        }
         // за дорученням — лишається вдома; сам — до ранку
         return b.order().is(Order.HOME) || b.order().is(Order.GUARD_HOME) || b.perception.night;
     }

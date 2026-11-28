@@ -25,11 +25,15 @@ public final class Needs {
      * dt — секунди; moved — пройдено блоків за цей час; resting — відпочиває;
      * night — ніч; playerNear — гравець поруч (до 16 блоків).
      */
-    public void tick(float dt, float moved, boolean resting, boolean night, boolean playerNear) {
+    public void tick(float dt, float moved, boolean resting, boolean sleeping, boolean night, boolean playerNear) {
         // голод: ~0.85 за повну добу (20 хв) без їжі + рух
-        hunger += dt * (1f / 1400f) + moved * 0.0008f;
-        if (resting) {
-            fatigue -= dt * (night ? 1f / 60f : 1f / 120f);
+        hunger += dt * (1f / 1400f) + moved * 0.0008f * (sleeping ? 0 : 1);
+        if (sleeping) {
+            // справжній сон — лише у своєму ліжку: відновлюється швидко
+            fatigue -= dt * (night ? 1f / 45f : 1f / 90f);
+        } else if (resting) {
+            // посидіти, перепочити — допомагає, але слабко; виспатися так не вийде
+            fatigue -= dt * (fatigue > 0.5f ? 1f / 900f : 1f / 300f);
         } else {
             fatigue += dt * (night ? 1f / 900f : 1f / 1500f) + moved * 0.0015f;
         }

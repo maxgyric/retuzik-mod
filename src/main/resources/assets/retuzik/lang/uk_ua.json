@@ -417,5 +417,6 @@
   "retuzik.activity.socialize": "шукає компанії",
   "retuzik.activity.stay": "чекає на місці",
   "retuzik.activity.gather_wood": "рубає дерево",
-  "retuzik.activity.gather_ore": "добуває руду"
+  "retuzik.activity.gather_ore": "добуває руду",
+  "block.retuzik.cat_bed": "Котяче ліжко"
 }

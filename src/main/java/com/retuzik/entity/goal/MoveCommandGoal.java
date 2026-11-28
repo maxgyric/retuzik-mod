@@ -17,7 +17,7 @@ public class MoveCommandGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return this.cat.getCommandedPos() != null;
+        return this.cat.getCommandedPos() != null && !this.cat.isIncapacitated();
     }
 
     @Override

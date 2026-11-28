@@ -36,9 +36,10 @@ public class RetuzikRenderer extends GeoEntityRenderer<RetuzikEntity> {
     private static final class HandItemsLayer extends BlockAndItemGeoLayer<RetuzikEntity> {
         HandItemsLayer(RetuzikRenderer r) {
             super(r, (bone, cat) -> switch (bone.getName()) {
-                case "hand_r" -> cat.getMainHandItem();
+                // їжу тримає в правій лапі — тією, що підносить до рота
+                case "hand_r" -> !cat.getCarried().isEmpty() && cat.isCarriedInMainHand() ? cat.getCarried() : cat.getMainHandItem();
                 // щойно взятий предмет він тримає в лівій лапі й роздивляється
-                case "hand_l" -> cat.getCarried().isEmpty() ? cat.getOffhandItem() : cat.getCarried();
+                case "hand_l" -> cat.getCarried().isEmpty() || cat.isCarriedInMainHand() ? cat.getOffhandItem() : cat.getCarried();
                 default -> null;
             }, (bone, cat) -> null);
         }

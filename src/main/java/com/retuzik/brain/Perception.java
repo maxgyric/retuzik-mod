@@ -82,7 +82,7 @@ public final class Perception {
         double interestingDist = Double.MAX_VALUE;
         for (Mob m : mobs) {
             double d = cat.distanceTo(m);
-            if (m instanceof Enemy) {
+            if (isEnemy(m, cat)) {
                 float danger = danger(m);
                 if (danger <= 0) continue;
                 float w = danger * (float) Math.max(0, 1 - d / THREAT_RADIUS);
@@ -126,8 +126,26 @@ public final class Perception {
         this.thundering = cat.level().isThundering();
     }
 
+    /** Невідомий (з іншого мода) — оцінка за здоровʼям і силою удару. */
+    public static float unknownDanger(LivingEntity m) {
+        double atk = m.getAttributes().hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                ? m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : 3;
+        return (float) Math.max(0.3, Math.min(1.0, 0.2 + m.getMaxHealth() / 80.0 + atk / 14.0));
+    }
+
     public void markNoticed(LivingEntity e, long now) {
         this.lastNoticed.put(e.getType(), now);
+    }
+
+    /**
+     * Ворог: ванільний Enemy, будь-який моб категорії MONSTER (так позначають ворогів і моди),
+     * або той, хто прямо зараз націлився на кота чи гравця.
+     */
+    public static boolean isEnemy(Mob m, RetuzikEntity cat) {
+        if (m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry() && m.getTarget() == null) return false;
+        if (m instanceof Enemy || m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER) return true;
+        LivingEntity t = m.getTarget();
+        return t != null && (t == cat || t instanceof Player);
     }
 
     /** Наскільки моб страшний для Ретузіка (до урахування відстані й характеру). */
@@ -138,6 +156,6 @@ public final class Perception {
         if (m instanceof Zombie || m instanceof Spider || m instanceof Phantom) return 0.5f;
         if (m instanceof EnderMan e) return e.isCreepy() ? 0.8f : 0.15f;
         if (m instanceof Slime) return 0.3f;
-        return 0.5f;
+        return unknownDanger(m);
     }
 }

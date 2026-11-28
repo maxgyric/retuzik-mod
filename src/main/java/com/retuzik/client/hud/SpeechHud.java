@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.LayeredDraw;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 
@@ -50,16 +49,13 @@ public final class SpeechHud implements LayeredDraw.Layer {
         int maxW = Math.min(300, screenW - 40);
         List<FormattedCharSequence> lines = font.split(speaker.clientSpeech, maxW);
         if (lines.size() > MAX_LINES) lines = lines.subList(0, MAX_LINES);
-        Component name = speaker.getName();
-
-        int textW = font.width(name);
+        int textW = 0;
         for (FormattedCharSequence l : lines) textW = Math.max(textW, font.width(l));
         int lineH = font.lineHeight + 1;
         int boxW = textW + 12;
-        int boxH = 6 + lineH * (lines.size() + 1) + 2;
-        // над хотбаром, смужками здоровʼя/їжі/броні й написом назви предмета
-        int bars = Math.max(mc.gui.leftHeight, mc.gui.rightHeight);
-        int bottom = screenH - Math.max(39, bars) - 22 - ClientConfig.SPEECH_OFFSET.get();
+        int boxH = 4 + lineH * lines.size() + 1;
+        // прямо над хотбаром (без підпису імені — й так зрозуміло, хто говорить)
+        int bottom = screenH - 23 - ClientConfig.SPEECH_OFFSET.get();
         int lift = (int) ((1f - Math.min(1f, age / FADE_IN)) * 4); // ледь «підпливає» на появі
         int x0 = (screenW - boxW) / 2;
         int y0 = bottom - boxH + lift;
@@ -68,9 +64,7 @@ public final class SpeechHud implements LayeredDraw.Layer {
         int bgA = (int) (alpha * 150);
         g.fill(x0, y0, x0 + boxW, y0 + boxH, bgA << 24);
         g.fill(x0, y0, x0 + 2, y0 + boxH, (a << 24) | NAME_COLOR);
-        int ty = y0 + 4;
-        g.drawString(font, name, x0 + 7, ty, (a << 24) | NAME_COLOR, false);
-        ty += lineH;
+        int ty = y0 + 3;
         for (FormattedCharSequence l : lines) {
             g.drawString(font, l, x0 + 7, ty, (a << 24) | 0xFFFFFF, false);
             ty += lineH;

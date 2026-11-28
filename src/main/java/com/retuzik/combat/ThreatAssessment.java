@@ -65,7 +65,8 @@ public final class ThreatAssessment {
         if (m instanceof MagmaCube || m instanceof Slime) return 0.35f;
         if (m instanceof Silverfish || m instanceof Endermite) return 0.25f;
         if (m instanceof NeutralMob nm) return nm.isAngry() ? 0.5f : 0.1f;
-        if (m instanceof Enemy) return 0.5f;
+        if (m instanceof Enemy || m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER)
+            return com.retuzik.brain.Perception.unknownDanger(m);
         return 0f;
     }
 
@@ -78,7 +79,10 @@ public final class ThreatAssessment {
         if (m instanceof AbstractSkeleton || m instanceof Phantom || m instanceof CaveSpider) return 3;
         if (m instanceof EnderMan || m instanceof Blaze || m instanceof Vindicator || m instanceof AbstractPiglin
                 || m instanceof Hoglin || m instanceof Zoglin || m instanceof Witch) return 7;
-        return 5;
+        // моби з інших модів: за силою (здоровʼя й удар)
+        float d = com.retuzik.brain.Perception.unknownDanger(m);
+        if (d >= 0.95f) return -1;
+        return d < 0.45f ? 2 : d < 0.7f ? 5 : 8;
     }
 
     /** Наскільки Ретузік сильний зараз, 0..~1.5. */
@@ -126,6 +130,7 @@ public final class ThreatAssessment {
         if (e == cat || !e.isAlive() || e instanceof Player || e instanceof RetuzikEntity) return false;
         if (e instanceof NeutralMob nm) return nm.isAngry() || (e instanceof Mob m && m.getTarget() != null && (m.getTarget() == cat || m.getTarget() instanceof Player));
         if (e instanceof AbstractPiglin pg) return pg.getTarget() != null;
-        return e instanceof Enemy;
+        if (e instanceof Mob m && (m.getTarget() == cat)) return true;
+        return e instanceof Enemy || e.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
     }
 }

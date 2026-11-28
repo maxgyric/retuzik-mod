@@ -417,5 +417,6 @@
   "retuzik.activity.socialize": "looking for company",
   "retuzik.activity.stay": "waiting",
   "retuzik.activity.gather_wood": "chopping wood",
-  "retuzik.activity.gather_ore": "mining ore"
+  "retuzik.activity.gather_ore": "mining ore",
+  "block.retuzik.cat_bed": "Cat Bed"
 }

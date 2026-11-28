@@ -33,10 +33,13 @@ public class FleeActivity extends Activity {
         return clamp01(s);
     }
 
+    private boolean hiding;
+
     @Override
     public void start(Brain b) {
         this.replanIn = 0;
         this.minTicks = 40;
+        this.hiding = false;
     }
 
     @Override
@@ -49,8 +52,18 @@ public class FleeActivity extends Activity {
             this.replanIn = 20;
             Vec3 threat = b.perception.threatCenter;
             var p = b.perception.player;
-            if (p != null && p.distanceToSqr(threat) > b.cat.distanceToSqr(threat) + 9 && b.perception.playerDist < 24) {
-                b.cat.movement().follow(p, b.speed(1.4), 2.0);
+            boolean creeperNearPlayer = b.perception.scariest instanceof net.minecraft.world.entity.monster.Creeper
+                    && p != null && p.distanceToSqr(b.perception.scariest) < 16;
+            if (p != null && b.perception.playerDist < 24 && !creeperNearPlayer && p.position().distanceToSqr(threat) > 4) {
+                // ховається за спиною гравця: з того боку, де нема ворога
+                Vec3 dir = p.position().subtract(threat).multiply(1, 0, 1);
+                if (dir.lengthSqr() < 1e-4) dir = p.getLookAngle().multiply(-1, 0, -1);
+                Vec3 behind = p.position().add(dir.normalize().scale(1.7));
+                b.cat.movement().moveTo(BlockPos.containing(behind), b.speed(1.4), 0.8);
+                if (!this.hiding) {
+                    this.hiding = true;
+                    b.cat.speaker().say(com.retuzik.dialogue.Speaker.Priority.URGENT, "hide.behind");
+                }
             } else {
                 Vec3 away = DefaultRandomPos.getPosAway(b.cat, 14, 6, threat);
                 if (away != null) b.cat.movement().moveTo(BlockPos.containing(away), b.speed(1.4), 1.5);

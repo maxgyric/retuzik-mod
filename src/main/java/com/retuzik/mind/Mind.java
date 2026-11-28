@@ -60,9 +60,9 @@ public final class Mind {
 
     // ------------------------------------------------------------ час
     /** Викликається раз на секунду. */
-    public void tickSecond(float moved, boolean resting, boolean night, boolean playerNear, float threat) {
+    public void tickSecond(float moved, boolean resting, boolean sleeping, boolean night, boolean playerNear, float threat) {
         Personality p = personality();
-        needs.tick(1f, moved, resting, night, playerNear);
+        needs.tick(1f, moved, resting, sleeping, night, playerNear);
         emotions.decay(1f, p);
         if (affectionTicks > 0) affectionTicks = Math.max(0, affectionTicks - 20);
 

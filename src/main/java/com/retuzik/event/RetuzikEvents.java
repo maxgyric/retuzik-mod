@@ -71,6 +71,7 @@ public final class RetuzikEvents {
         bus.addListener(RetuzikEvents::onTravel);
         bus.addListener(RetuzikEvents::onChangedDimension);
         bus.addListener(LostPlayerTracker::tick);
+        bus.addListener(RetuzikEvents::onJoinLevel);
         bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer sp) LostPlayerTracker.onRespawn(sp);
         });
@@ -148,6 +149,25 @@ public final class RetuzikEvents {
     private static void onTame(AnimalTameEvent e) {
         if (e.getTamer() == null || e.getTamer().level().isClientSide) return;
         for (RetuzikEntity c : watchers(e.getTamer(), 12)) c.observer().observeMechanic("taming");
+    }
+
+    /**
+     * Вороги помічають Ретузіка й нападають на нього, як на гравця. Працює й для мобів з інших модів,
+     * якщо вони ворожі (Enemy або категорія MONSTER) і користуються звичайними цілями (goals).
+     * Нейтральних (ендермен, зомбі-піглін) не чіпаємо — вони нападають лише коли їх розізлити.
+     */
+    private static void onJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (e.getLevel().isClientSide() || !(e.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob)) return;
+        if (mob instanceof RetuzikEntity || mob instanceof net.minecraft.world.entity.NeutralMob) return;
+        boolean hostile = mob instanceof net.minecraft.world.entity.monster.Enemy
+                || mob.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
+        if (!hostile) return;
+        try {
+            mob.targetSelector.addGoal(3, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
+                    mob, RetuzikEntity.class, 10, true, false, c -> c instanceof RetuzikEntity r && !r.isIncapacitated()));
+        } catch (RuntimeException ex) {
+            // якийсь мод має власний ШІ без цілей — пропускаємо
+        }
     }
 
     private static void onDeath(LivingDeathEvent e) {

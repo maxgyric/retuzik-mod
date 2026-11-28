@@ -16,12 +16,12 @@ public class BrainGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return true;
+        return !this.cat.isIncapacitated();
     }
 
     @Override
     public boolean canContinueToUse() {
-        return true;
+        return !this.cat.isIncapacitated();
     }
 
     @Override

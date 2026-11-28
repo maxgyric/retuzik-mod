@@ -214,12 +214,13 @@ public final class WorkGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "floor5", timeoutTicks = 30)
+    @GameTest(template = "floor5", timeoutTicks = 80)
     public static void survivesLethalHit(GameTestHelper h) {
         RetuzikEntity cat = h.spawn(ModEntities.RETUZIK.get(), 2, 2, 2);
         cat.hurt(h.getLevel().damageSources().generic(), 1000f);
-        h.runAfterDelay(3, () -> {
-            h.assertTrue(cat.isAlive() && cat.getHealth() > 0, "Загинув, хоча захист увімкнено");
+        h.runAfterDelay(10, () -> h.assertTrue(cat.isDeadOrDying() && !cat.isRemoved(), "Мав лежати «мертвим», а не зникнути"));
+        h.runAfterDelay(55, () -> {
+            h.assertTrue(cat.isAlive() && cat.getHealth() > 0 && !cat.isRemoved(), "Не відродився за 2 с");
             h.assertTrue(cat.memory().count(com.retuzik.memory.MemoryEvent.NEAR_DEATH) == 1, "Не запамʼятав");
             h.succeed();
         });

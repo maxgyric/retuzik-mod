@@ -68,6 +68,13 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<ItemStack> DATA_CARRY =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.ITEM_STACK);
     private int carryTicks;
+    /** Зараз предмет показуємо в правій лапі (їсть), а не в лівій (роздивляється). */
+    private static final EntityDataAccessor<Boolean> DATA_CARRY_MAIN =
+            SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Поза: 0 стоїть, 1 сидить, 2 спить у ліжку, 3 непритомний. */
+    private static final EntityDataAccessor<Byte> DATA_POSTURE =
+            SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.BYTE);
+    public static final byte POSTURE_STAND = 0, POSTURE_SIT = 1, POSTURE_SLEEP = 2, POSTURE_FAINT = 3;
     private static final EntityDataAccessor<Component> DATA_SPEECH =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.COMPONENT);
     private static final EntityDataAccessor<Integer> DATA_SPEECH_ID =
@@ -131,6 +138,23 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     /** «Помовч»: говорить лише найважливіше. */
     private boolean muted;
     private int homeCheckIn = 200;
+    /** Непритомний від недосипу (тіків до опритомнення). */
+    private int faintTicks;
+    /** Скільки секунд поспіль він на межі сил. */
+    private int sleeplessSeconds;
+    private long lastFaintWarn = -100000;
+    private long lastNoBedSay = -100000;
+    /** «Помер»: лежить, як звичайний моб, і за 2 с відроджується. */
+    private int reviveIn;
+    /** Присідання: від подиву, радості, на воді, коли насторожі. */
+    private int crouchTicks;
+    private int crouchBounce;
+    /** Заняття тримає присід (задкує від небезпеки). */
+    public boolean crouchHold;
+    /** Скільки пройшов від останнього відпочинку (блоків). */
+    public float walkedSinceRest;
+    private int bedScanIn = 60;
+    private Expression lastComputedExpr = Expression.NEUTRAL;
     /** Що лежало в інвентарі, коли гравець його відкрив (щоб помітити подарунки й узяте). */
     @Nullable
     private java.util.List<ItemStack> invSnapshot;
@@ -544,14 +568,101 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     /** Узяв предмет — тримає його в лапі ~2 с і роздивляється (лише показ, сам предмет уже в рюкзаку). */
     public void showCarry(ItemStack stack) {
+        this.showCarry(stack, false);
+    }
+
+    /** mainHand — у правій лапі (так він їсть: та сама лапа піднімається до рота). */
+    public void showCarry(ItemStack stack, boolean mainHand) {
         if (stack.isEmpty()) return;
         this.entityData.set(DATA_CARRY, stack.copyWithCount(1));
-        this.carryTicks = 45;
-        this.swing(net.minecraft.world.InteractionHand.OFF_HAND);
+        this.entityData.set(DATA_CARRY_MAIN, mainHand);
+        this.carryTicks = mainHand ? 40 : 45;
+        if (!mainHand) this.swing(net.minecraft.world.InteractionHand.OFF_HAND);
+    }
+
+    /** Показати їжу в правій лапі й зіграти «їсть». */
+    public void eatVisual(ItemStack food) {
+        this.showCarry(food, true);
+        this.triggerAction("eat");
     }
 
     public ItemStack getCarried() {
         return this.entityData.get(DATA_CARRY);
+    }
+
+    public boolean isCarriedInMainHand() {
+        return this.entityData.get(DATA_CARRY_MAIN);
+    }
+
+    public byte getPosture() {
+        return this.entityData.get(DATA_POSTURE);
+    }
+
+    public void setPosture(byte p) {
+        if (this.getPosture() != p) this.entityData.set(DATA_POSTURE, p);
+    }
+
+    /** Непритомний або «помер» — нічого не робить. */
+    public boolean isIncapacitated() {
+        return this.faintTicks > 0 || this.reviveIn > 0 || this.isDeadOrDying();
+    }
+
+    public boolean isFainted() {
+        return this.faintTicks > 0;
+    }
+
+    /** Упасти непритомним від недосипу на seconds секунд. */
+    public void faintFromExhaustion(int seconds) {
+        this.faintTicks = seconds * 20;
+        this.brain.stopAll();
+        this.getNavigation().stop();
+        this.breaker.cancel();
+        this.mind.dozing = true;
+        this.setPosture(POSTURE_FAINT);
+        this.setPose(net.minecraft.world.entity.Pose.STANDING);
+        this.speaker.say(Speaker.Priority.URGENT, "faint.fall");
+        this.mind.dozing = true;
+        this.memory.record(MemoryEvent.NEAR_DEATH, "exhaustion", this.level().getGameTime(), false);
+    }
+
+    // ------------------------------------------------------------ чому не виходить
+    @Nullable
+    private String lastFailure;
+    private long lastFailureAt = -100000;
+    private final java.util.Map<String, Long> failSaid = new java.util.HashMap<>();
+
+    /**
+     * Щось не вдається (дерево недосяжне, нема інструмента, шлях заблоковано) — запамʼятати причину
+     * (показується в меню) і сказати про неї вголос, але не частіше ніж раз на хвилину на причину.
+     */
+    public void failReason(String key) {
+        this.failReason(key, com.retuzik.dialogue.SpeechArgs.NONE);
+    }
+
+    public void failReason(String key, com.retuzik.dialogue.SpeechArgs args) {
+        long now = this.level().getGameTime();
+        this.lastFailure = key;
+        this.lastFailureAt = now;
+        Long said = this.failSaid.get(key);
+        if (said == null || now - said > 1200) {
+            this.failSaid.put(key, now);
+            this.speaker.say(Speaker.Priority.NORMAL, args, "fail." + key, "fail");
+        }
+    }
+
+    /** Остання причина невдачі за останні 2 хвилини (або null). */
+    @Nullable
+    public String recentFailure() {
+        return this.level().getGameTime() - this.lastFailureAt < 2400 ? this.lastFailure : null;
+    }
+
+    /** Присісти на мить (подив) або «попружинити» (радість, як гравці на Shift). */
+    public void crouchFor(int ticks) {
+        this.crouchTicks = Math.max(this.crouchTicks, ticks);
+    }
+
+    public void crouchBounce() {
+        this.crouchBounce = 24;
     }
 
     /** Клієнт: помітити нову репліку. Те, що кіт «сказав» до нашої появи поруч, не показуємо. */
@@ -655,6 +766,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         builder.define(DATA_EXPRESSION, (byte) Expression.NEUTRAL.ordinal());
         builder.define(DATA_SPEECH, Component.empty());
         builder.define(DATA_CARRY, ItemStack.EMPTY);
+        builder.define(DATA_CARRY_MAIN, false);
+        builder.define(DATA_POSTURE, POSTURE_STAND);
         builder.define(DATA_SPEECH_ID, 0);
     }
 
@@ -687,10 +800,38 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) return;
+        if (this.reviveIn > 0 || this.isDeadOrDying()) return;
         this.navMemory.decay(this.level().getGameTime());
         if (this.petCooldown > 0) this.petCooldown--;
 
-        if (this.carryTicks > 0 && --this.carryTicks == 0) this.entityData.set(DATA_CARRY, ItemStack.EMPTY);
+        if (this.carryTicks > 0 && --this.carryTicks == 0) {
+            this.entityData.set(DATA_CARRY, ItemStack.EMPTY);
+            this.entityData.set(DATA_CARRY_MAIN, false);
+        }
+        if (this.faintTicks > 0) {
+            this.getNavigation().stop();
+            this.mind.dozing = true;
+            this.setPosture(POSTURE_FAINT);
+            if (--this.faintTicks == 0) {
+                this.mind.dozing = false;
+                this.mind.needs.fatigue = Math.min(this.mind.needs.fatigue, 0.55f);
+                this.sleeplessSeconds = 0;
+                this.setPosture(POSTURE_STAND);
+                this.speaker.say(Speaker.Priority.URGENT, "faint.wake");
+            }
+        } else if (this.getPosture() == POSTURE_FAINT) {
+            this.setPosture(POSTURE_STAND);
+        }
+        // спить лише заняттям «sleep»; сидить — лише відпочиваючи
+        String act = this.brain.currentId();
+        if (this.getPosture() == POSTURE_SLEEP && !"sleep".equals(act)) this.setPosture(POSTURE_STAND);
+        if (this.getPosture() == POSTURE_SIT && !"rest".equals(act)) this.setPosture(POSTURE_STAND);
+        if (this.mind.dozing && this.faintTicks == 0 && !"sleep".equals(act)) this.mind.dozing = false;
+        this.tickCrouch();
+        if (--this.bedScanIn <= 0) {
+            this.bedScanIn = 200;
+            this.scanForCatBed();
+        }
         // гравець, якого він чекав після смерті, знову поруч — радісна зустріч
         if (this.lostPlayer != null && this.tickCount % 10 == 0) {
             Player lp = this.level().getPlayerByUUID(this.lostPlayer);
@@ -734,8 +875,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.lastSecondPos = pos;
         var perc = this.brain.perception;
         boolean playerNear = perc.player != null && perc.playerDist < 16;
-        boolean resting = RestActivity.isResting(this.brain);
-        this.mind.tickSecond(moved, resting, perc.night, playerNear, perc.threat);
+        boolean resting = RestActivity.isResting(this.brain) || this.getPosture() == POSTURE_SIT;
+        boolean sleeping = this.brain.sleeping && this.getPosture() == POSTURE_SLEEP;
+        this.mind.tickSecond(moved, resting && !sleeping, sleeping || this.faintTicks > 0, perc.night, playerNear, perc.threat);
+        if (resting || sleeping) this.walkedSinceRest = Math.max(0, this.walkedSinceRest - 20);
+        else this.walkedSinceRest += moved;
+        this.tickExhaustion(now0());
         if (playerNear) {
             this.mind.relationship(perc.player).tickTogether(20);
             this.mind.relationship(perc.player).lastSeenGameTime = this.level().getGameTime();
@@ -781,6 +926,103 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.heal(1.0f);
             this.mind.needs.hunger = Math.min(1f, this.mind.needs.hunger + 0.01f);
         }
+    }
+
+    private long now0() {
+        return this.level().getGameTime();
+    }
+
+    /** Без ліжка не виспиться: на межі сил попереджає, а потім падає непритомний. */
+    private void tickExhaustion(long now) {
+        float f = this.mind.needs.fatigue;
+        if (this.faintTicks > 0 || this.brain.sleeping) {
+            this.sleeplessSeconds = 0;
+            return;
+        }
+        if (f > 0.75f && now - this.lastNoBedSay > 3600 && this.catBed() == null) {
+            this.lastNoBedSay = now;
+            this.speaker.say(Speaker.Priority.NORMAL, "sleep.no_bed");
+        }
+        if (f >= 0.97f) {
+            this.sleeplessSeconds++;
+            if (now - this.lastFaintWarn > 900) {
+                this.lastFaintWarn = now;
+                this.speaker.say(Speaker.Priority.URGENT, "faint.warn");
+            }
+            if (this.sleeplessSeconds >= 45) this.faintFromExhaustion(40);
+        } else {
+            this.sleeplessSeconds = Math.max(0, this.sleeplessSeconds - 2);
+        }
+    }
+
+    /** Його ліжко (у цьому вимірі), якщо воно ще стоїть. */
+    @Nullable
+    public net.minecraft.core.BlockPos catBed() {
+        var pos = this.places.nearest(com.retuzik.memory.Places.Kind.CAT_BED, this.level().dimension(), this.blockPosition(), 256);
+        if (pos == null) return null;
+        if (this.level().isLoaded(pos) && !this.level().getBlockState(pos).is(com.retuzik.registry.ModBlocks.CAT_BED.get())) {
+            this.places.forget(com.retuzik.memory.Places.Kind.CAT_BED, this.level().dimension(), pos);
+            return null;
+        }
+        return pos;
+    }
+
+    /** Помітити котяче ліжко поблизу (раз на 10 с). */
+    public void scanForCatBed() {
+        var level = this.level();
+        var center = this.blockPosition();
+        var m = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int dy = -3; dy <= 3; dy++) {
+            for (int dx = -14; dx <= 14; dx++) {
+                for (int dz = -14; dz <= 14; dz++) {
+                    m.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                    if (level.getBlockState(m).is(com.retuzik.registry.ModBlocks.CAT_BED.get())) {
+                        this.noticeCatBed(m.immutable(), false);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Знайшов (або гравець поставив) котяче ліжко. */
+    public void noticeCatBed(net.minecraft.core.BlockPos pos, boolean placedByPlayer) {
+        boolean known = this.places.nearest(com.retuzik.memory.Places.Kind.CAT_BED, this.level().dimension(), pos, 1.5) != null;
+        this.places.remember(com.retuzik.memory.Places.Kind.CAT_BED, this.level().dimension(), pos);
+        if (!known) {
+            boolean first = this.memory.record(MemoryEvent.HOME_FOUND, "cat_bed", this.level().getGameTime(), true);
+            this.mind.emotions.add(com.retuzik.mind.Emotion.JOY, 0.6f);
+            this.mind.emotions.add(com.retuzik.mind.Emotion.AFFECTION, placedByPlayer ? 0.5f : 0.2f);
+            this.crouchBounce();
+            this.speaker.say(Speaker.Priority.URGENT, first ? "bed.first" : null, placedByPlayer ? "bed.gift" : null, "bed.found");
+            if (this.places.home() == null) {
+                this.places.remember(com.retuzik.memory.Places.Kind.HOME, this.level().dimension(), pos);
+            }
+        }
+    }
+
+    /** Присідання: подив — коротко, радість — «пружинить», у воді — пливе пригнувшись, обережність — тримає. */
+    private void tickCrouch() {
+        Expression e = this.getExpression();
+        if (e != this.lastComputedExpr) {
+            if (e == Expression.SURPRISED) this.crouchFor(12);
+            if (e == Expression.EXCITED || (e == Expression.HAPPY && this.mind.emotions.get(com.retuzik.mind.Emotion.JOY) > 0.75f)) this.crouchBounce();
+            this.lastComputedExpr = e;
+        }
+        boolean crouch = false;
+        if (this.crouchBounce > 0) {
+            this.crouchBounce--;
+            crouch = (this.crouchBounce / 3) % 2 == 0;
+        }
+        if (this.crouchTicks > 0) {
+            this.crouchTicks--;
+            crouch = true;
+        }
+        if (this.crouchHold || this.isInWater()) crouch = true;
+        if (this.getPosture() != POSTURE_STAND || this.isIncapacitated()) crouch = false;
+        var want = crouch ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
+        if (this.getPose() != want && (this.getPose() == net.minecraft.world.entity.Pose.STANDING
+                || this.getPose() == net.minecraft.world.entity.Pose.CROUCHING)) this.setPose(want);
     }
 
     /** Реакція на зміну погоди й часу доби. */
@@ -859,7 +1101,17 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void die(DamageSource source) {
         if (!this.level().isClientSide && com.retuzik.config.RetuzikConfig.flag(com.retuzik.config.RetuzikConfig.DEATH_PROTECTION, true)
                 && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
-            this.faint(source);
+            // як звичайний моб: падає (анімація смерті), а за 2 с відроджується
+            if (this.reviveIn <= 0) {
+                this.reviveIn = 40;
+                this.deathTime = 0;
+                this.pendingDeath = source;
+                this.brain.stopAll();
+                this.breaker.cancel();
+                this.getNavigation().stop();
+                this.setPosture(POSTURE_STAND);
+                this.speaker.say(Speaker.Priority.URGENT, "death.fall");
+            }
             return;
         }
         if (!this.level().isClientSide) {
@@ -871,9 +1123,39 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         super.die(source);
     }
 
-    /** Замість смерті — непритомніє й «приходить до тями» в безпечному місці. */
+    @Nullable
+    private DamageSource pendingDeath;
+
+    /** Поки «мертвий» — лежить на боці (deathTime), не зникає; за 2 с — відродження. */
+    @Override
+    protected void tickDeath() {
+        if (this.level().isClientSide) {
+            if (this.deathTime < 20) this.deathTime++;
+            return;
+        }
+        if (this.reviveIn <= 0) {
+            super.tickDeath();
+            return;
+        }
+        if (this.deathTime < 20) this.deathTime++;
+        if (--this.reviveIn <= 0) {
+            this.deathTime = 0;
+            DamageSource src = this.pendingDeath != null ? this.pendingDeath : this.damageSources().generic();
+            this.pendingDeath = null;
+            this.faint(src);
+        }
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        // на клієнті — після відродження прибрати нахил смерті
+        if (this.level().isClientSide && this.getHealth() > 0 && this.deathTime > 0) this.deathTime = 0;
+    }
+
+    /** Відродитися (після 2 с «смерті»): удома / біля свого ліжка / біля гравця. */
     private void faint(DamageSource source) {
-        this.setHealth(this.getMaxHealth() * 0.3f);
+        this.setHealth(this.getMaxHealth() * 0.5f);
         this.clearFire();
         this.removeAllEffects();
         this.fallDistance = 0;
@@ -887,9 +1169,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.mind.emotions.add(com.retuzik.mind.Emotion.FEAR, 0.8f);
         this.mind.emotions.add(com.retuzik.mind.Emotion.SADNESS, 0.4f);
         // куди: додому (у цьому вимірі) → до гравця → до точки появи світу
-        net.minecraft.core.BlockPos to = null;
+        net.minecraft.core.BlockPos to = this.catBed();
         var home = this.places.home();
-        if (home != null && home.dimension().equals(this.level().dimension())) to = home.pos();
+        if (to == null && home != null && home.dimension().equals(this.level().dimension())) to = home.pos();
         var p = this.level().getNearestPlayer(this, 128);
         if (to == null && p != null) to = p.blockPosition();
         boolean unsafe = this.getY() < this.level().getMinBuildHeight() || this.isInLava() || this.isOnFire()
@@ -898,7 +1180,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (to != null) {
             this.teleportTo(to.getX() + 0.5, to.getY() + 0.1, to.getZ() + 0.5);
         }
-        this.speaker.say(Speaker.Priority.URGENT, "near_death");
+        this.speaker.say(Speaker.Priority.URGENT, "death.respawn", "near_death");
     }
 
     private Expression computeExpression() {
@@ -918,6 +1200,14 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
         FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food != null && (this.isIncapacitated() || this.mind.dozing)) {
+            // уві сні й непритомний не їсть: сплячого можна лише розбудити
+            if (!this.level().isClientSide && this.mind.dozing && !this.isFainted()) {
+                this.brain.stopAll();
+                this.speaker.say(Speaker.Priority.URGENT, "woken_food");
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
         if (food != null) {
             if (this.mind.needs.hunger < 0.08f) {
                 return InteractionResult.PASS; // ситий — не бере
@@ -927,7 +1217,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 boolean offended = this.mind.isOffended();
                 this.mind.onFed(player, food.nutrition());
                 this.memory.record(MemoryEvent.FED, typeKeyItem(stack), this.level().getGameTime());
-                this.showCarry(stack.copyWithCount(1));
+                this.eatVisual(stack.copyWithCount(1));
                 if (offended) {
                     this.mind.soften(0.4f);
                     this.speaker.say(Speaker.Priority.URGENT, "offended.food");
@@ -935,7 +1225,6 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                     this.speaker.say(Speaker.Priority.URGENT, wasHungry ? "thanks_food_hungry" : null, "thanks_food");
                 }
                 if (!player.getAbilities().instabuild) stack.shrink(1);
-                this.triggerAction("eat");
                 this.getLookControl().setLookAt(player);
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);

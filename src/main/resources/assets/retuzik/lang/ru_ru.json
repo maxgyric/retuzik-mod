@@ -417,5 +417,6 @@
   "retuzik.activity.socialize": "ищет компании",
   "retuzik.activity.stay": "ждёт на месте",
   "retuzik.activity.gather_wood": "рубит дерево",
-  "retuzik.activity.gather_ore": "добывает руду"
+  "retuzik.activity.gather_ore": "добывает руду",
+  "block.retuzik.cat_bed": "Кошачья лежанка"
 }

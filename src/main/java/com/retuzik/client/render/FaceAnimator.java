@@ -173,6 +173,7 @@ public final class FaceAnimator {
 
         // ---- руки й ноги як у звичайного гравця
         applyBody(bones, (float) (now * 20.0), limbSwing, limbSwingAmount);
+        applyPosture(cat, bones, (float) now);
     }
 
     /**
@@ -206,6 +207,81 @@ public final class FaceAnimator {
         if (tail1 != null) tail1.setRotY(tail1.getRotY() + Mth.sin(phase) * 0.35f * amount);
         GeoBone tail2 = bones.getBone("tail2");
         if (tail2 != null) tail2.setRotY(tail2.getRotY() + Mth.sin(phase - 0.8f) * 0.25f * amount);
+    }
+
+    /**
+     * Пози поверх ходьби: сидить (утомився), лежить на боці у своєму ліжку (спить), лежить на спині
+     * (непритомний), присів (подив, радість, вода, обережність). У просторі GeckoLib додатний rotX
+     * виносить кінцівку вперед, а тулуб — назад.
+     */
+    private static void applyPosture(RetuzikEntity cat, AnimationProcessor<RetuzikEntity> bones, float now) {
+        GeoBone root = bones.getBone("root"), body = bones.getBone("body"), head = bones.getBone("head");
+        GeoBone legR = bones.getBone("leg_r"), legL = bones.getBone("leg_l");
+        GeoBone armR = bones.getBone("arm_r"), armL = bones.getBone("arm_l");
+        if (root == null || body == null || legR == null || legL == null || armR == null || armL == null) return;
+        byte p = cat.getPosture();
+        float half = Mth.HALF_PI;
+        switch (p) {
+            case RetuzikEntity.POSTURE_SIT -> {
+                // сидить просто на землі, ноги вперед (як гравець у човні)
+                root.setPosY(root.getPosY() - 10f);
+                legR.setRotX(1.41f);
+                legR.setRotY(-0.31f);
+                legL.setRotX(1.41f);
+                legL.setRotY(0.31f);
+                armR.setRotX(0.35f + Mth.sin(now * 1.3f) * 0.03f);
+                armL.setRotX(0.35f - Mth.sin(now * 1.3f) * 0.03f);
+                armR.setRotZ(0.1f);
+                armL.setRotZ(-0.1f);
+                return;
+            }
+            case RetuzikEntity.POSTURE_SLEEP -> {
+                // клубочком на боці: коліна й лапи підтягнуті, повільне дихання
+                float breath = Mth.sin(now * 1.6f) * 0.03f;
+                root.setRotZ(half);
+                root.setPosY(root.getPosY() + 6f);
+                root.setPosX(root.getPosX() - 14f);
+                body.setRotX(-0.12f + breath);
+                legR.setRotX(1.0f);
+                legL.setRotX(1.15f);
+                armR.setRotX(1.1f);
+                armL.setRotX(0.95f);
+                if (head != null) {
+                    head.setRotX(-0.25f);
+                    head.setRotY(0f);
+                }
+                return;
+            }
+            case RetuzikEntity.POSTURE_FAINT -> {
+                // на спині, лапи розкинуті
+                root.setRotX(half);
+                root.setPosY(root.getPosY() + 4f);
+                root.setPosZ(root.getPosZ() - 15f);
+                armR.setRotZ(0.9f);
+                armL.setRotZ(-0.9f);
+                armR.setRotX(0f);
+                armL.setRotX(0f);
+                legR.setRotZ(0.25f);
+                legL.setRotZ(-0.25f);
+                legR.setRotX(0f);
+                legL.setRotX(0f);
+                if (head != null) {
+                    head.setRotX(0f);
+                    head.setRotY(0.35f);
+                }
+                return;
+            }
+            default -> {
+            }
+        }
+        if (cat.isCrouching()) {
+            // присів: нахил уперед від стегон, трохи нижче, голова дивиться вперед
+            body.setRotX(body.getRotX() - 0.45f);
+            root.setPosY(root.getPosY() - 2.5f);
+            if (head != null) head.setRotX(head.getRotX() + 0.4f);
+            armR.setRotX(armR.getRotX() + 0.25f);
+            armL.setRotX(armL.getRotX() + 0.25f);
+        }
     }
 
     /** Наскільки «квадратні» кути ока: 2 — еліпс, більше — заокруглений прямокутник. */

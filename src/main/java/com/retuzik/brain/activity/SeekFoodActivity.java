@@ -142,7 +142,7 @@ public class SeekFoodActivity extends Activity {
                     stack.shrink(1);
                     if (stack.isEmpty()) this.food.discard();
                     else this.food.setItem(stack);
-                    b.cat.showCarry(one);
+                    b.cat.eatVisual(one);
                     this.eat(b, one, false);
                     return false;
                 }
@@ -168,9 +168,9 @@ public class SeekFoodActivity extends Activity {
             this.eating = s.split(1);
             if (s.isEmpty()) b.cat.inventory().storage.setItem(this.slot, ItemStack.EMPTY);
             b.cat.inventory().storage.setChanged();
-            this.showing = b.cat.getOffhandItem().isEmpty();
-            if (this.showing) b.cat.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, this.eating);
-            b.cat.triggerAction("eat");
+            // їсть правою лапою — у ній і тримає шматок
+            this.showing = false;
+            b.cat.eatVisual(this.eating);
         }
         if (++this.eatTicks < 32) return true;
         ItemStack one = this.eating;
@@ -211,7 +211,7 @@ public class SeekFoodActivity extends Activity {
         this.chestCooldownUntil = level.getGameTime() + 1200;
         if (taken.isEmpty()) return false;
         b.cat.memory().record(MemoryEvent.ATE_FROM_CHEST, "", level.getGameTime());
-        b.cat.showCarry(taken);
+        b.cat.eatVisual(taken);
         b.cat.speaker().say(Speaker.Priority.NORMAL, SpeechArgs.of("item", taken.getHoverName()), "food.from_chest");
         this.eat(b, taken, true);
         return false;

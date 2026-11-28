@@ -496,7 +496,7 @@ public final class WorldObserver {
             if (!this.cat.hasLineOfSight(e)) continue;
             k.touch(key, Knowledge.Contact.SAW, learning());
             String t = RetuzikEntity.typeKey(type);
-            boolean hostile = e instanceof Enemy;
+            boolean hostile = e instanceof Enemy || e.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
             SpeechArgs a = SpeechArgs.of("mob", type.getDescription()).subject(key);
             this.offer(hostile ? 0.9f : 0.55f, () -> {
                 boolean said = this.cat.speaker().say(hostile ? Speaker.Priority.URGENT : Speaker.Priority.NORMAL, a,

@@ -31,7 +31,7 @@ public enum Expression {
     /** Закоханий погляд: око-сердечко з великим відблиском (після ласки від друга). */
     LOVE(Eye.heart(), 10, -8, 10, -16, 0),
     /** Образа: напівприкриті очі, погляд убік, вуха назад. */
-    OFFENDED(Eye.of().vt(0.58f).hi(Eye.slant(0.25f, 0.6f, 0.25f, false)).pupil(0.5f, 0.34f, 0.36f, 0.42f).look(0.16f),
+    OFFENDED(Eye.of().vt(0.72f).hi(Eye.slant(0.2f, 0.72f, 0.18f, false)).pupil(0.5f, 0.4f, 0.4f, 0.46f).look(0.18f),
             -25, 30, -9, 35, 0),
     /** Захват: великі круглі очі, великі зіниці, іскорки. */
     EXCITED(Eye.of().pupil(0.5f, 0.56f, 0.74f, 0.78f).shine(1.25f).scale(1.14f), 16, -10, 4, -26, 0);
@@ -161,13 +161,14 @@ public enum Expression {
 
         /** Сердечко: широкий заокруглений верх, гострий низ; великий відблиск замість зіниці. */
         static Eye heart() {
-            Eye e = of().vb(0.04f).vt(0.96f).pupil(0.5f, 0.62f, 0f, 0f).shine(1.3f).scale(1.06f);
+            // темна «зіниця» вгорі посередині вирізає виїмку між двома горбиками сердечка
+            Eye e = of().vb(0.04f).vt(0.96f).pupil(0.5f, 0.97f, 0.2f, 0.16f).shine(0.5f).scale(1.08f);
             e.round = 0f;
             for (int r = 0; r < EYE_ROWS; r++) {
                 float v = rowCenter(r);
                 float hw;
                 if (v < 0.68f) hw = 0.5f * (float) Math.pow(clamp01((v - 0.02f) / 0.66f), 0.85);
-                else hw = 0.5f * (float) Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.68f) / 0.3f, 2) * 0.55));
+                else hw = 0.5f * (float) Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.68f) / 0.3f, 2) * 0.4f));
                 e.lo[r] = 0.5f - hw;
                 e.hi[r] = 0.5f + hw;
             }

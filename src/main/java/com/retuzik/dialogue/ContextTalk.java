@@ -66,6 +66,60 @@ public final class ContextTalk {
         this.cooldown = 20 + this.cat.getRandom().nextInt(25);
     }
 
+    /** Подивитися довкола й сказати про щось справжнє: вода, квіти, тварина, зорі, печера, висота. */
+    private void observeSurroundings() {
+        var level = this.cat.level();
+        var c = this.cat.blockPosition();
+        java.util.List<Runnable> opts = new java.util.ArrayList<>();
+        int water = 0, flowers = 0, lava = 0, snow = 0, leaves = 0;
+        net.minecraft.core.BlockPos.MutableBlockPos m = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int dx = -7; dx <= 7; dx += 1) {
+            for (int dz = -7; dz <= 7; dz += 1) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
+                    var st = level.getBlockState(m);
+                    if (st.isAir()) continue;
+                    if (level.getFluidState(m).is(net.minecraft.tags.FluidTags.WATER)) water++;
+                    else if (level.getFluidState(m).is(net.minecraft.tags.FluidTags.LAVA)) lava++;
+                    else if (st.is(net.minecraft.tags.BlockTags.FLOWERS)) flowers++;
+                    else if (st.is(net.minecraft.world.level.block.Blocks.SNOW) || st.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK)) snow++;
+                    else if (st.is(net.minecraft.tags.BlockTags.LEAVES)) leaves++;
+                }
+            }
+        }
+        if (water > 6) opts.add(() -> this.say(SpeechArgs.NONE, "obs.water"));
+        final int fl = flowers;
+        if (fl > 2) opts.add(() -> this.say(new SpeechArgs().count(fl), "obs.flowers"));
+        if (lava > 0) opts.add(() -> this.say(SpeechArgs.NONE, "obs.lava"));
+        if (snow > 8) opts.add(() -> this.say(SpeechArgs.NONE, "obs.snow"));
+        if (leaves > 30) opts.add(() -> this.say(SpeechArgs.NONE, "obs.trees"));
+        var animal = level.getNearestEntity(net.minecraft.world.entity.animal.Animal.class,
+                net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(12), this.cat,
+                this.cat.getX(), this.cat.getY(), this.cat.getZ(), this.cat.getBoundingBox().inflate(12, 4, 12));
+        if (animal != null && this.cat.hasLineOfSight(animal)) {
+            opts.add(() -> this.say(SpeechArgs.of("mob", animal.getType().getDescription()), "obs.animal"));
+        }
+        var villager = level.getNearestEntity(net.minecraft.world.entity.npc.AbstractVillager.class,
+                net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(16), this.cat,
+                this.cat.getX(), this.cat.getY(), this.cat.getZ(), this.cat.getBoundingBox().inflate(16, 6, 16));
+        if (villager != null) opts.add(() -> this.say(SpeechArgs.NONE, "obs.villager"));
+        boolean sky = level.canSeeSky(c.above());
+        boolean night = this.cat.brain().perception.night;
+        if (sky && night && !level.isRaining()) {
+            opts.add(() -> this.say(SpeechArgs.NONE, level.getMoonPhase() == 0 ? "obs.moon_full" : null, "obs.stars"));
+        }
+        if (sky && c.getY() > 110) opts.add(() -> this.say(SpeechArgs.NONE, "obs.high"));
+        if (!sky && c.getY() < 50 && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            opts.add(() -> this.say(SpeechArgs.NONE, "obs.cave"));
+        }
+        if (sky && !night && !level.isRaining()) opts.add(() -> this.say(SpeechArgs.NONE, "obs.sunny"));
+        if (opts.isEmpty()) {
+            this.say(SpeechArgs.NONE, "chatter");
+            return;
+        }
+        opts.get(this.cat.getRandom().nextInt(opts.size())).run();
+    }
+
     private boolean say(SpeechArgs a, String... cats) {
         return this.cat.speaker().say(Speaker.Priority.CHATTER, a, cats);
     }
@@ -132,7 +186,17 @@ public final class ContextTalk {
         // спогади, звичайні балачки, спостереження, дружба
         out.add(new Topic(1.2f, () -> this.say(SpeechArgs.NONE, "recall", "memory_talk")));
         out.add(new Topic(1.5f, () -> this.say(SpeechArgs.NONE, "chatter")));
-        out.add(new Topic(1.2f, () -> this.say(SpeechArgs.NONE, "observation")));
+        // спостереження — лише про те, що справді є поруч
+        out.add(new Topic(1.4f, this::observeSurroundings));
+        // що ти робиш (будуєш, копаєш…)
+        var doing = this.cat.playerWatch().doing();
+        if (doing != com.retuzik.knowledge.PlayerWatch.Doing.NONE) {
+            String k = "watch." + doing.name().toLowerCase(java.util.Locale.ROOT);
+            out.add(new Topic(2.2f, () -> this.say(SpeechArgs.NONE, k + ".chat", k + ".progress")));
+        }
+        if (this.cat.catBed() == null && this.cat.mind().needs.fatigue > 0.4f) {
+            out.add(new Topic(0.8f, () -> this.say(SpeechArgs.NONE, "about.no_bed")));
+        }
         float att = this.cat.mind().relationship(p).attachment;
         if (att > 0.3f) out.add(new Topic(0.6f + att, () -> this.say(SpeechArgs.NONE, "about.friend")));
         // настрій

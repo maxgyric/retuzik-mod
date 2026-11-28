@@ -50,6 +50,10 @@ public class GatherActivity extends Activity {
     private long cooldownUntil;
     private long noTargetUntil;
     private int idleTicks;
+    /** Листя (чи трава/ліани), що заважає дістати колоду, — спершу прибрати його. */
+    @Nullable
+    private BlockPos clearing;
+    private int deliverIn;
 
     public GatherActivity(Mode mode) {
         super(mode == Mode.WOOD ? "gather_wood" : "gather_ore", mode == Mode.WOOD ? "рубає дерево" : "добуває руду");
@@ -249,6 +253,17 @@ public class GatherActivity extends Activity {
             return false;
         }
         BlockBreaker br = b.cat.breaker();
+        if (b.order().is(this.order()) && --this.deliverIn <= 0) {
+            this.deliverIn = 30;
+            b.cat.deliverToIssuer(this::wanted);
+        }
+        if (br.target() != null && this.clearing != null && br.target().equals(this.clearing)) {
+            BlockBreaker.Result res = br.tick();
+            if (res == BlockBreaker.Result.WORKING) return true;
+            this.clearing = null;
+            this.stand = null;
+            return true;
+        }
         if (br.target() != null) {
             BlockBreaker.Result res = br.tick();
             if (res == BlockBreaker.Result.WORKING) return true;
@@ -282,14 +297,32 @@ public class GatherActivity extends Activity {
         double reach = b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(target));
         if (reach <= 4.4) {
             b.cat.movement().stop();
+            // між ним і колодою листя? — спершу прорубати його (як гравець)
+            BlockPos block = this.obstruction(b, target);
+            if (block != null) {
+                this.clearing = block;
+                br.start(block);
+                return true;
+            }
             this.equipTool(b, st);
             br.start(target);
             return true;
         }
         if (this.stand == null) {
             this.stand = this.findStand(b, target);
+            if (this.stand == null && this.mode == Mode.WOOD && reach < 9) {
+                // дерево в гущавині: пробиратися крізь листя, що попереду
+                BlockPos block = this.obstruction(b, target);
+                if (block != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(block)) <= 4.4) {
+                    this.clearing = block;
+                    br.start(block);
+                    return true;
+                }
+            }
             if (this.stand == null) {
                 // не дістати (верхівка дерева) — пропускаємо
+                if (this.done == 0) b.cat.failReason(this.mode == Mode.WOOD ? "tree_unreachable" : "ore_unreachable",
+                        SpeechArgs.of("block", st.getBlock().getName()));
                 this.queue.remove(0);
                 if (this.mode == Mode.WOOD && this.done > 0 && this.queue.stream().allMatch(p -> p.getY() > target.getY() - 1)) {
                     b.cat.speaker().say(Speaker.Priority.CHATTER, "gather.cant_reach_top");
@@ -301,10 +334,47 @@ public class GatherActivity extends Activity {
             this.stuckTicks = 0;
         }
         if (++this.stuckTicks > 200) {
+            // підійти не вдається: спершу спробувати прорубатися крізь листя, інакше — пояснити й узяти інше
+            BlockPos block = this.obstruction(b, target);
+            if (block != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(block)) <= 4.4) {
+                this.clearing = block;
+                br.start(block);
+                this.stuckTicks = 120;
+                return true;
+            }
+            b.cat.failReason(this.mode == Mode.WOOD ? "tree_unreachable" : "ore_unreachable", SpeechArgs.of("block", st.getBlock().getName()));
             this.queue.remove(0);
             this.stand = null;
         }
         return true;
+    }
+
+    /** Що з того, що він добуває, — «твоє» (віддає одразу). */
+    private boolean wanted(net.minecraft.world.item.ItemStack s) {
+        if (this.mode == Mode.WOOD) return s.is(net.minecraft.tags.ItemTags.LOGS);
+        return s.is(Tags.Items.RAW_MATERIALS) || s.is(Tags.Items.GEMS) || s.is(Tags.Items.ORES) || s.is(Tags.Items.DUSTS)
+                || s.is(net.minecraft.world.item.Items.COAL) || s.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS)
+                || s.is(net.minecraft.world.item.Items.QUARTZ) || s.is(net.minecraft.world.item.Items.LAPIS_LAZULI);
+    }
+
+    /**
+     * Перший «мʼякий» блок (листя, ліани, трава) на лінії від очей до цілі — те, що треба прибрати,
+     * щоб дістати. Камінь і інше тверде не чіпає.
+     */
+    @Nullable
+    private BlockPos obstruction(Brain b, BlockPos target) {
+        Level level = b.cat.level();
+        Vec3 from = b.cat.getEyePosition();
+        Vec3 to = Vec3.atCenterOf(target);
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, b.cat));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        BlockPos hp = hit.getBlockPos();
+        if (hp.equals(target)) return null;
+        BlockState hs = level.getBlockState(hp);
+        boolean soft = hs.is(BlockTags.LEAVES) || hs.canBeReplaced() || hs.is(net.minecraft.world.level.block.Blocks.VINE)
+                || hs.is(BlockTags.REPLACEABLE_BY_TREES);
+        return soft && hs.getDestroySpeed(level, hp) >= 0 ? hp : null;
     }
 
     private void equipTool(Brain b, BlockState st) {
@@ -320,7 +390,7 @@ public class GatherActivity extends Activity {
         for (BlockPos p : BlockPos.betweenClosed(target.offset(-3, -3, -3), target.offset(3, 1, 3))) {
             if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir()) continue;
             BlockState floor = level.getBlockState(p.below());
-            if (!floor.isSolidRender(level, p.below())) continue;
+            if (floor.getCollisionShape(level, p.below()).isEmpty() || !level.getFluidState(p).isEmpty()) continue;
             Vec3 eye = new Vec3(p.getX() + 0.5, p.getY() + b.cat.getEyeHeight(), p.getZ() + 0.5);
             if (eye.distanceTo(Vec3.atCenterOf(target)) > 4.3) continue;
             double d = p.distSqr(b.cat.blockPosition());
@@ -334,6 +404,7 @@ public class GatherActivity extends Activity {
 
     private void onBroken(Brain b, BlockPos pos, boolean dropped) {
         this.done++;
+        if (b.order().is(this.order())) b.cat.deliverToIssuer(this::wanted);
         long now = b.cat.level().getGameTime();
         if (this.mode == Mode.WOOD) {
             b.cat.gainXp(Skill.GATHERING, 2);
@@ -361,5 +432,6 @@ public class GatherActivity extends Activity {
         b.cat.breaker().cancel();
         this.queue.clear();
         this.stand = null;
+        this.clearing = null;
     }
 }

@@ -274,4 +274,26 @@ public final class WorkGameTests {
             h.succeed();
         });
     }
+
+    /** Дерево в гущавині: довкола стовбура листя — прорубує його й рубає колоди. */
+    @GameTest(template = "arena16", timeoutTicks = 1220)
+    public static void chopsTreeThroughLeaves(GameTestHelper h) {
+        h.setBlock(at(8, 0, 10), Blocks.DIRT);
+        for (int y = 1; y <= 4; y++) h.setBlock(at(8, y, 10), Blocks.OAK_LOG);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int y = 1; y <= 5; y++) {
+                    if (dx == 0 && dz == 0 && y <= 4) continue;
+                    h.setBlock(at(8 + dx, y, 10 + dz), Blocks.OAK_LEAVES.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+                }
+            }
+        }
+        RetuzikEntity cat = cat(h, at(8, 1, 4));
+        cat.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+        order(cat, Order.GATHER_WOOD);
+        within(h, "chopsTreeThroughLeaves", 1200, () -> cat.inventory().count(s -> s.is(Items.OAK_LOG)) >= 2,
+                () -> "Не прорубався до дерева: колод " + cat.inventory().count(s -> s.is(Items.OAK_LOG)) + ", заняття "
+                        + cat.brain().currentLabel() + ", причина " + cat.recentFailure() + ", рух " + cat.movement().status());
+    }
 }

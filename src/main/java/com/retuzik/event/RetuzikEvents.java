@@ -105,12 +105,24 @@ public final class RetuzikEvents {
     private static void onBreak(BlockEvent.BreakEvent e) {
         Player p = e.getPlayer();
         if (p == null || p.level().isClientSide) return;
-        for (RetuzikEntity c : watchers(p, 10)) c.observer().onPlayerBrokeBlock(p, e.getState());
+        for (RetuzikEntity c : watchers(p, 16)) {
+            c.observer().onPlayerBrokeBlock(p, e.getState());
+            c.playerWatch().onBroken(p, e.getState(), e.getPos());
+        }
     }
 
     private static void onPlace(BlockEvent.EntityPlaceEvent e) {
         if (!(e.getEntity() instanceof Player p) || p.level().isClientSide) return;
-        for (RetuzikEntity c : watchers(p, 10)) c.observer().onPlayerPlaced(e.getPlacedBlock());
+        if (e.getPlacedBlock().is(com.retuzik.registry.ModBlocks.CAT_BED.get()) && p.level() instanceof ServerLevel sl) {
+            // котяче ліжко помічає кожен Ретузік поблизу, навіть якщо не бачив, як ставили
+            for (RetuzikEntity c : sl.getEntitiesOfClass(RetuzikEntity.class, p.getBoundingBox().inflate(48))) {
+                c.noticeCatBed(e.getPos(), true);
+            }
+        }
+        for (RetuzikEntity c : watchers(p, 16)) {
+            c.observer().onPlayerPlaced(e.getPlacedBlock());
+            c.playerWatch().onPlaced(p, e.getPlacedBlock(), e.getPos());
+        }
     }
 
     private static void onTrade(TradeWithVillagerEvent e) {

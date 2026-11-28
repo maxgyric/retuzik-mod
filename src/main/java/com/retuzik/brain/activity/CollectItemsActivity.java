@@ -79,6 +79,8 @@ public class CollectItemsActivity extends Activity {
         if (gift && owner instanceof Player p) {
             b.cat.onGift(p, stack);
         }
+        // налови риби — що наловив, одразу тобі
+        if (!gift && b.order().is(com.retuzik.order.Order.FISH)) b.cat.deliverToIssuer(s -> s.is(net.minecraft.tags.ItemTags.FISHES));
         return false;
     }
 

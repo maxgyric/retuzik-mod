@@ -601,9 +601,7 @@ public final class WorldObserver {
         ContentKind kind = ContentClassifier.kind(state.getBlock());
         if (kind == ContentKind.MECHANISM) this.observeMechanic("redstone");
         if (state.getBlock() instanceof net.minecraft.world.level.block.CropBlock) this.observeMechanic("farming");
-        if (++this.playerBlocksPlaced % 60 == 0) {
-            this.cat.speaker().say(Speaker.Priority.NORMAL, "player.building");
-        }
+        ++this.playerBlocksPlaced; // про будівництво тепер говорить PlayerWatch (бачить, що саме ти будуєш)
     }
 
     private void observePlayerBehaviour(Player player) {

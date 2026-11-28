@@ -10,9 +10,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,13 +19,15 @@ import java.util.Map;
  * Вирішує, ЧИ і ЩО сказати. Правила:
  *  - одночасно лише одна репліка; між репліками — пауза (залежить від довжини фрази);
  *  - у кожної категорії свій кулдаун, щоб не повторювати одне й те саме;
- *  - останні 80 реплік не повторюються;
+ *  - останні ~800 реплік не повторюються (памʼять зберігається разом зі світом); якщо в
+ *    категорії все вже звучало — звичайна репліка просто не прозвучить, а термінова візьме
+ *    ту, що звучала найдавніше;
  *  - «балачки без приводу» часто пропускаються (мовчазність залежить від товариськості й налаштувань);
  *  - термінові реакції (біль, страх, великі відкриття) можуть перебити паузу.
  */
 public final class Speaker {
     public enum Priority {
-        URGENT(40, 200), NORMAL(120, 900), CHATTER(300, 3600);
+        URGENT(40, 300), NORMAL(140, 1800), CHATTER(300, 6000);
 
         final int minGap;
         final int categoryCooldown;
@@ -38,13 +38,14 @@ public final class Speaker {
         }
     }
 
-    private static final int RECENT_CAP = 80;
+    private static final int RECENT_CAP = 800;
 
     private final RetuzikEntity cat;
     private long lastSaid = -10000;
     private long quietUntil;
     private final Map<String, Long> cooldownUntil = new HashMap<>();
-    private final Deque<String> recentLines = new ArrayDeque<>();
+    /** Хеш тексту репліки → коли звучала (від найдавнішої до найсвіжішої). */
+    private final java.util.LinkedHashMap<Integer, Long> recentLines = new java.util.LinkedHashMap<>(256, 0.75f, false);
     /** Остання сказана категорія (для тестів і /retuzik info). */
     @Nullable
     public String lastCategory;
@@ -83,7 +84,7 @@ public final class Speaker {
         for (String cat : categories) {
             if (cat == null) continue;
             if (this.cooldownUntil.getOrDefault(cat, 0L) > now) continue;
-            DialogueLine line = this.pick(cat, ctx, args);
+            DialogueLine line = this.pick(cat, ctx, args, pr == Priority.URGENT);
             if (line == null) continue;
             Component text = this.fill(line.text(), ctx, args);
             this.cat.speak(text);
@@ -104,18 +105,27 @@ public final class Speaker {
     }
 
     @Nullable
-    private DialogueLine pick(String category, DialogueContext ctx, SpeechArgs args) {
+    private DialogueLine pick(String category, DialogueContext ctx, SpeechArgs args, boolean mustSay) {
         List<DialogueLine> all = DialogueLibrary.get(category);
         if (all.isEmpty()) return null;
         List<DialogueLine> ok = new ArrayList<>();
+        DialogueLine oldest = null;
+        long oldestAt = Long.MAX_VALUE;
         float total = 0;
         for (DialogueLine l : all) {
-            if (this.recentLines.contains(l.text()) || !l.when().test(ctx)) continue;
-            if (!hasSlots(l, args)) continue;
+            if (!l.when().test(ctx) || !hasSlots(l, args)) continue;
+            Long at = this.recentLines.get(l.text().hashCode());
+            if (at != null) {
+                if (at < oldestAt) {
+                    oldestAt = at;
+                    oldest = l;
+                }
+                continue;
+            }
             ok.add(l);
             total += l.weight();
         }
-        if (ok.isEmpty()) return null;
+        if (ok.isEmpty()) return mustSay ? oldest : null;
         RandomSource rnd = this.cat.getRandom();
         float r = rnd.nextFloat() * total;
         for (DialogueLine l : ok) {
@@ -133,8 +143,27 @@ public final class Speaker {
     }
 
     private void remember(String text) {
-        this.recentLines.addFirst(text);
-        while (this.recentLines.size() > RECENT_CAP) this.recentLines.removeLast();
+        int h = text.hashCode();
+        this.recentLines.remove(h);
+        this.recentLines.put(h, this.cat.level().getGameTime());
+        while (this.recentLines.size() > RECENT_CAP) {
+            Integer first = this.recentLines.keySet().iterator().next();
+            this.recentLines.remove(first);
+        }
+    }
+
+    /** Памʼять уже сказаного — зберігається, щоб і після перезаходу не повторювався. */
+    public net.minecraft.nbt.IntArrayTag saveRecent() {
+        int[] a = new int[this.recentLines.size()];
+        int i = 0;
+        for (int h : this.recentLines.keySet()) a[i++] = h;
+        return new net.minecraft.nbt.IntArrayTag(a);
+    }
+
+    public void loadRecent(int[] hashes) {
+        this.recentLines.clear();
+        long t = -hashes.length;
+        for (int h : hashes) this.recentLines.put(h, t++);
     }
 
     /** Текст репліки → Component: прості підстановки — текстом, назви з гри — перекладними частинами. */

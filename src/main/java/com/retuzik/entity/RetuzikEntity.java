@@ -132,6 +132,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private final java.util.ArrayDeque<long[]> workSpots = new java.util.ArrayDeque<>();
     private float homeScore;
     private final com.retuzik.dialogue.ContextTalk talk = new com.retuzik.dialogue.ContextTalk(this);
+    private final com.retuzik.knowledge.PlayerWatch playerWatch = new com.retuzik.knowledge.PlayerWatch(this);
     /** Гравець, якого він «загубив» (загинув) і чекає. */
     @Nullable
     private java.util.UUID lostPlayer;
@@ -269,6 +270,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     public com.retuzik.knowledge.WorldObserver observer() {
         return this.observer;
+    }
+
+    public com.retuzik.knowledge.PlayerWatch playerWatch() {
+        return this.playerWatch;
     }
 
     public com.retuzik.knowledge.BossTracker bosses() {
@@ -530,7 +535,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.mind.relationship(player).addAttachment(0.002f);
         this.getLookControl().setLookAt(player);
         var e = this.getExpression();
-        this.speaker.say(Speaker.Priority.URGENT, "talk." + e.key(), "recall", "memory_talk", "talk", "observation", "chatter");
+        this.speaker.say(Speaker.Priority.URGENT, "talk." + e.key(), "recall", "memory_talk", "talk", "chatter");
     }
 
     /** Знімок стану для екранів (надсилається гравцю, що відкрив меню). */
@@ -623,6 +628,37 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.speaker.say(Speaker.Priority.URGENT, "faint.fall");
         this.mind.dozing = true;
         this.memory.record(MemoryEvent.NEAR_DEATH, "exhaustion", this.level().getGameTime(), false);
+    }
+
+    // ------------------------------------------------------------ віддати здобуте
+    private long lastDeliverSay = -100000;
+
+    /**
+     * Те, що гравець просив добути, одразу кидає йому (якщо він не далі ~10 блоків).
+     * @return скільки штук кинув
+     */
+    public int deliverToIssuer(java.util.function.Predicate<ItemStack> what) {
+        if (this.orderState.issuer == null) return 0;
+        Player p = this.level().getPlayerByUUID(this.orderState.issuer);
+        if (p == null || !p.isAlive() || p.distanceToSqr(this) > 10 * 10) return 0;
+        int n = 0;
+        var st = this.inventory.storage;
+        for (int i = 0; i < st.getContainerSize(); i++) {
+            ItemStack s = st.getItem(i);
+            if (s.isEmpty() || !what.test(s)) continue;
+            n += s.getCount();
+            com.retuzik.skill.SkillEffects.throwTo(this, p, s.copy());
+            st.setItem(i, ItemStack.EMPTY);
+        }
+        if (n > 0) {
+            st.setChanged();
+            long now = this.level().getGameTime();
+            if (now - this.lastDeliverSay > 400) {
+                this.lastDeliverSay = now;
+                this.speaker.say(Speaker.Priority.NORMAL, new com.retuzik.dialogue.SpeechArgs().count(n), "deliver");
+            }
+        }
+        return n;
     }
 
     // ------------------------------------------------------------ чому не виходить
@@ -824,8 +860,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         // спить лише заняттям «sleep»; сидить — лише відпочиваючи
         String act = this.brain.currentId();
-        if (this.getPosture() == POSTURE_SLEEP && !"sleep".equals(act)) this.setPosture(POSTURE_STAND);
-        if (this.getPosture() == POSTURE_SIT && !"rest".equals(act)) this.setPosture(POSTURE_STAND);
+        if (!this.isNoAi()) {
+            if (this.getPosture() == POSTURE_SLEEP && !"sleep".equals(act)) this.setPosture(POSTURE_STAND);
+            if (this.getPosture() == POSTURE_SIT && !"rest".equals(act)) this.setPosture(POSTURE_STAND);
+        }
         if (this.mind.dozing && this.faintTicks == 0 && !"sleep".equals(act)) this.mind.dozing = false;
         this.tickCrouch();
         if (--this.bedScanIn <= 0) {
@@ -860,6 +898,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         if (this.tickCount % 40 == 7 && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             this.bosses.tick2s(sl);
+            var wp = this.brain.perception.player;
+            this.playerWatch.tick2s(wp != null && this.brain.perception.playerDist < 24 ? wp : null);
         }
         if (--this.homeCheckIn <= 0) {
             this.homeCheckIn = 600;
@@ -1332,6 +1372,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         tag.put("Combat", this.combatStats.save());
         tag.putFloat("HomeScore", this.homeScore);
         tag.putBoolean("Muted", this.muted);
+        tag.put("SaidLines", this.speaker.saveRecent());
         CompoundTag prog = new CompoundTag();
         this.progressStages.forEach((u, v) -> prog.putInt(u.toString(), v));
         tag.put("Progress", prog);
@@ -1355,6 +1396,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (tag.contains("Combat")) this.combatStats.load(tag.getCompound("Combat"));
         this.homeScore = tag.getFloat("HomeScore");
         this.muted = tag.getBoolean("Muted");
+        if (tag.contains("SaidLines")) this.speaker.loadRecent(tag.getIntArray("SaidLines"));
         this.progressStages.clear();
         CompoundTag prog = tag.getCompound("Progress");
         for (String k : prog.getAllKeys()) {

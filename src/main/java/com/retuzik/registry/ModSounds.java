@@ -11,13 +11,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Звуки Ретузіка (ТЗ п. 25). Поки авторка не надіслала аудіо, у sounds.json у кожної події
- * порожній список файлів — гра нічого не програє (це «заглушка»). Щоб додати свої звуки:
- * покласти .ogg у assets/retuzik/sounds/&lt;категорія&gt;/ і вписати їх у sounds.json
- * (або зробити ресурспак з тим самим шляхом) — код уже викликає потрібну подію в потрібний момент.
+ * Звуки Ретузіка (ТЗ п. 25): нявкання й мурчання з записів авторки (assets/retuzik/sounds/cat/).
+ * Нявкання підняте на кілька півтонів і вкорочене — звучить як кошеня; «трель» — муркотіння,
+ * що переходить у тонке «мяу». Тон кожної події задано в sounds.json, а ще він залежить від настрою
+ * (RetuzikEntity#playVoice). Замінити звуки можна ресурспаком з тими самими шляхами.
  */
 public final class ModSounds {
-    public enum Kind { MEOW, CONTENT, DISPLEASED, FEAR, PAIN, JOY, SURPRISE, SLEEP, EAT, WARN, HELP;
+    public enum Kind { MEOW, CONTENT, DISPLEASED, FEAR, PAIN, JOY, SURPRISE, SLEEP, EAT, WARN, HELP, PET;
 
         public String key() {
             return name().toLowerCase(Locale.ROOT);

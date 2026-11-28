@@ -58,9 +58,11 @@ public enum Skill {
     BUILDING(Section.WORK, 0x8D6E63, "bricks", List.of(
             new Perk("scaffold", 1, -1, "dirt"),
             new Perk("bridge", 2, 0, "oak_planks"),
+            new Perk("hut", 2, 0, "white_bed"),
+            new Perk("house", 3, 2, "oak_door"),
             new Perk("pillar", 4, 0, "scaffolding"),
             new Perk("torch", 6, 1, "torch"),
-            new Perk("builder_pro", 8, 2, "bricks"))),
+            new Perk("builder_pro", 8, 4, "bricks"))),
     // ---- Бій
     COMBAT(Section.COMBAT, 0xE04848, "iron_sword", List.of(
             new Perk("first_blow", 1, -1, "wooden_sword"),

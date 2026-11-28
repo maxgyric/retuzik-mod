@@ -134,6 +134,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private final com.retuzik.dialogue.ContextTalk talk = new com.retuzik.dialogue.ContextTalk(this);
     private final com.retuzik.knowledge.PlayerWatch playerWatch = new com.retuzik.knowledge.PlayerWatch(this);
     private final com.retuzik.plan.Plans plans = new com.retuzik.plan.Plans(this);
+    private final com.retuzik.hobby.Hobbies hobbies = new com.retuzik.hobby.Hobbies(this);
+    @Nullable
+    private com.retuzik.build.BuildJob buildJob;
     private final com.retuzik.settings.CatSettings settings = new com.retuzik.settings.CatSettings();
     /** Гравець, якого він «загубив» (загинув) і чекає. */
     @Nullable
@@ -280,6 +283,19 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         return this.settings;
     }
 
+    public com.retuzik.hobby.Hobbies hobbies() {
+        return this.hobbies;
+    }
+
+    @Nullable
+    public com.retuzik.build.BuildJob buildJob() {
+        return this.buildJob;
+    }
+
+    public void setBuildJob(@Nullable com.retuzik.build.BuildJob job) {
+        this.buildJob = job;
+    }
+
     public com.retuzik.plan.Plans plans() {
         return this.plans;
     }
@@ -379,6 +395,13 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             return;
         }
         net.minecraft.core.BlockPos anchor = order == com.retuzik.order.Order.STAY ? this.blockPosition() : null;
+        if (order == com.retuzik.order.Order.BUILD_WALL || order == com.retuzik.order.Order.BUILD_SHELTER) {
+            // будує перед тобою, у той бік, куди ти дивишся
+            this.buildJob = new com.retuzik.build.BuildJob(order == com.retuzik.order.Order.BUILD_WALL
+                    ? com.retuzik.build.BuildJob.Kind.WALL : com.retuzik.build.BuildJob.Kind.SHELTER, player.blockPosition(), player.getDirection());
+        } else if (this.buildJob != null && this.buildJob.kind != com.retuzik.build.BuildJob.Kind.HUT) {
+            this.buildJob = null; // інше доручення — будову покинуто
+        }
         this.orderState.set(order, player.getUUID(), now, anchor);
         this.brain.stopAll();
         rel.addTrust(0.002f);
@@ -683,14 +706,16 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         long now = this.level().getGameTime();
         // нявкає не на кожне слово: спокійні звуки — не частіше ніж раз на ~8 с
         boolean calm = kind == com.retuzik.registry.ModSounds.Kind.MEOW || kind == com.retuzik.registry.ModSounds.Kind.CONTENT;
-        if (now - this.lastVoiceAt < (calm ? 160 : 30)) return;
+        // гладять — мурчить завжди (якщо не мурчав щойно)
+        int gap = kind == com.retuzik.registry.ModSounds.Kind.PET ? 50 : calm ? 160 : 30;
+        if (now - this.lastVoiceAt < gap) return;
         this.lastVoiceAt = now;
         // тон від настрою: радість — вище, сум і втома — нижче, страх — тонше
         var em = this.mind.emotions;
         float pitch = 1f + 0.14f * em.get(com.retuzik.mind.Emotion.JOY) - 0.14f * em.get(com.retuzik.mind.Emotion.SADNESS)
                 + 0.1f * em.get(com.retuzik.mind.Emotion.FEAR) - 0.08f * this.mind.needs.fatigue
                 + (this.getRandom().nextFloat() - 0.5f) * 0.08f;
-        this.playSound(com.retuzik.registry.ModSounds.get(kind), kind == com.retuzik.registry.ModSounds.Kind.SLEEP ? 0.5f : 0.9f,
+        this.playSound(com.retuzik.registry.ModSounds.get(kind), kind == com.retuzik.registry.ModSounds.Kind.SLEEP ? 0.5f : 0.85f,
                 net.minecraft.util.Mth.clamp(pitch, 0.75f, 1.3f));
     }
 
@@ -922,6 +947,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void crouchFor(int ticks) {
         this.crouchTicks = Math.max(this.crouchTicks, ticks);
     }
+
+    private int mimicDelay = -1;
 
     public void crouchBounce() {
         this.crouchBounce = 24;
@@ -1158,6 +1185,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         boolean resting = RestActivity.isResting(this.brain) || this.getPosture() == POSTURE_SIT;
         boolean sleeping = this.brain.sleeping && this.getPosture() == POSTURE_SLEEP;
         this.mind.tickSecond(moved, resting && !sleeping, sleeping || this.faintTicks > 0, perc.night, playerNear, perc.threat);
+        // щасливий і ти поруч, а він сидить/стоїть — тихенько мурчить сам собі
+        if (!sleeping && moved < 0.3f && perc.threat < 0.02f && perc.player != null && perc.playerDist < 5
+                && (this.mind.emotions.get(com.retuzik.mind.Emotion.JOY) > 0.45f || this.mind.emotions.get(com.retuzik.mind.Emotion.AFFECTION) > 0.45f)
+                && this.getRandom().nextInt(25) == 0) {
+            this.playVoice(com.retuzik.registry.ModSounds.Kind.CONTENT);
+        }
         if (resting || sleeping) this.walkedSinceRest = Math.max(0, this.walkedSinceRest - 20);
         else this.walkedSinceRest += moved;
         // навігація росте від пройденої дороги
@@ -1337,6 +1370,24 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             if (e == Expression.SURPRISED) this.crouchFor(12);
             if (e == Expression.EXCITED || (e == Expression.HAPPY && this.mind.emotions.get(com.retuzik.mind.Emotion.JOY) > 0.75f)) this.crouchBounce();
             this.lastComputedExpr = e;
+        }
+        // ти присіла поруч — він присідає у відповідь (як гравці вітаються на Shift)
+        var pl = this.brain.perception.player;
+        if (pl != null && pl.isCrouching() && this.brain.perception.playerDist < 5 && this.getPosture() == POSTURE_STAND) {
+            if (this.mimicDelay < 0) this.mimicDelay = 3 + this.getRandom().nextInt(6);
+            else if (this.mimicDelay > 0 && --this.mimicDelay == 0) this.crouchFor(10);
+            else if (this.mimicDelay == 0) this.crouchFor(4);
+        } else {
+            this.mimicDelay = -1;
+        }
+        // на краю урвища — пригинається, як гравець, щоб не впасти
+        if (this.tickCount % 5 == 0 && this.onGround() && !this.isInWater() && this.getDeltaMovement().horizontalDistanceSqr() > 0.0004) {
+            var v = this.getDeltaMovement();
+            var ahead = net.minecraft.core.BlockPos.containing(this.getX() + Math.signum(v.x) * 0.8, this.getY() - 0.5, this.getZ() + Math.signum(v.z) * 0.8);
+            if (this.level().getBlockState(ahead).getCollisionShape(this.level(), ahead).isEmpty()
+                    && this.level().getBlockState(ahead.below()).getCollisionShape(this.level(), ahead.below()).isEmpty()
+                    && this.level().getBlockState(ahead.below(2)).getCollisionShape(this.level(), ahead.below(2)).isEmpty()
+                    && this.level().getFluidState(ahead.below(2)).isEmpty()) this.crouchFor(12);
         }
         boolean crouch = false;
         if (this.crouchBounce > 0) {
@@ -1575,6 +1626,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 boolean wasAsleep = this.mind.dozing;
                 this.mind.dozing = false; // погладили — прокинувся (і, може, знову задрімає)
                 this.mind.onPetted(player);
+                this.playVoice(com.retuzik.registry.ModSounds.Kind.PET);
                 this.memory.record(MemoryEvent.PETTED, "", this.level().getGameTime());
                 this.gainXp(com.retuzik.skill.Skill.FRIENDSHIP, 1);
                 boolean shy = this.mind.relationship(player).trust < 0.25f;
@@ -1668,6 +1720,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         tag.putBoolean("Muted", this.muted);
         tag.put("SaidLines", this.speaker.saveRecent());
         tag.put("Plans", this.plans.save());
+        tag.put("Hobbies", this.hobbies.save());
+        if (this.buildJob != null) tag.put("BuildJob", this.buildJob.save());
         tag.put("Settings", this.settings.save());
         CompoundTag prog = new CompoundTag();
         this.progressStages.forEach((u, v) -> prog.putInt(u.toString(), v));
@@ -1694,6 +1748,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.muted = tag.getBoolean("Muted");
         if (tag.contains("SaidLines")) this.speaker.loadRecent(tag.getIntArray("SaidLines"));
         if (tag.contains("Plans")) this.plans.load(tag.getCompound("Plans"));
+        if (tag.contains("Hobbies")) this.hobbies.load(tag.getCompound("Hobbies"));
+        this.buildJob = tag.contains("BuildJob") ? com.retuzik.build.BuildJob.load(tag.getCompound("BuildJob")) : null;
         if (tag.contains("Settings")) this.settings.load(tag.getCompound("Settings"));
         this.progressStages.clear();
         CompoundTag prog = tag.getCompound("Progress");

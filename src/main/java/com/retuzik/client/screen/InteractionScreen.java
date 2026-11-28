@@ -63,10 +63,11 @@ public class InteractionScreen extends Screen {
 
     /** Групи доручень у вкладці «Доручення». */
     private enum Group {
-        MOVE(0xFF45C7B8, Order.COME, Order.FOLLOW, Order.STAY, Order.HOME, Order.EXPLORE, Order.SCOUT),
-        WORK(0xFFF2B33D, Order.GATHER_WOOD, Order.GATHER_ORE, Order.GATHER_FOOD, Order.FISH, Order.HUNT, Order.CRAFT, Order.DEPOSIT),
+        MOVE(0xFF45C7B8, Order.COME, Order.FOLLOW, Order.STAY, Order.HOME, Order.EXPLORE, Order.WALK, Order.SCOUT),
+        WORK(0xFFF2B33D, Order.GATHER_WOOD, Order.GATHER_ORE, Order.GATHER_STONE, Order.GATHER_FOOD, Order.FISH, Order.HUNT, Order.CRAFT),
+        BUILD(0xFFB98CFF, Order.BUILD_WALL, Order.BUILD_SHELTER, Order.DEPOSIT),
         DEFEND(0xFFFF5A5A, Order.GUARD, Order.GUARD_HOME),
-        CARE(0xFFFF7FBF, Order.GIVE_FOOD, Order.GIVE_ALL, Order.REST, Order.QUIET, Order.SPEAK, Order.FREE);
+        CARE(0xFFFF7FBF, Order.GIVE_FOOD, Order.GIVE_ALL, Order.REST, Order.SLEEP, Order.QUIET, Order.SPEAK, Order.FREE);
 
         final int color;
         final Order[] orders;
@@ -87,7 +88,8 @@ public class InteractionScreen extends Screen {
                 {Order.EXPLORE, Items.COMPASS}, {Order.SCOUT, Items.SPYGLASS}, {Order.GUARD, Items.IRON_SWORD}, {Order.GUARD_HOME, Items.SHIELD},
                 {Order.GATHER_WOOD, Items.IRON_AXE}, {Order.GATHER_ORE, Items.IRON_PICKAXE}, {Order.GATHER_FOOD, Items.SWEET_BERRIES},
                 {Order.FISH, Items.COD}, {Order.HUNT, Items.BEEF}, {Order.CRAFT, Items.CRAFTING_TABLE}, {Order.DEPOSIT, Items.CHEST},
-                {Order.GIVE_FOOD, Items.BREAD}, {Order.GIVE_ALL, Items.BUNDLE}, {Order.REST, Items.CAMPFIRE},
+                {Order.GIVE_FOOD, Items.BREAD}, {Order.GIVE_ALL, Items.BUNDLE}, {Order.REST, Items.CAMPFIRE}, {Order.GATHER_STONE, Items.STONE_PICKAXE}, {Order.WALK, Items.OAK_SAPLING},
+                {Order.BUILD_WALL, Items.COBBLESTONE_WALL}, {Order.BUILD_SHELTER, Items.OAK_DOOR}, {Order.SLEEP, Items.WHITE_BED},
                 {Order.QUIET, Items.WHITE_WOOL}, {Order.SPEAK, Items.NOTE_BLOCK}, {Order.FREE, Items.FEATHER}};
         for (Object[] e : o) ORDER_ICONS.put((Order) e[0], new ItemStack((Item) e[1]));
 
@@ -492,8 +494,8 @@ public class InteractionScreen extends Screen {
         int col = (W - RAIL_W - 16 - 8) / 3;
         int[] colX = {cx, cx + col + 4, cx + 2 * (col + 4)};
         int[] colY = {cy, cy, cy};
-        Group[] place = {Group.MOVE, Group.WORK, Group.CARE, Group.DEFEND};
-        int[] placeCol = {0, 1, 2, 0};
+        Group[] place = {Group.MOVE, Group.WORK, Group.CARE, Group.DEFEND, Group.BUILD};
+        int[] placeCol = {0, 1, 2, 0, 2};
         for (int gi = 0; gi < place.length; gi++) {
             Group gr = place[gi];
             int c = placeCol[gi];
@@ -1288,10 +1290,23 @@ public class InteractionScreen extends Screen {
     private void renderJournal(GuiGraphics g, CompoundTag d, int cx, int cy, int mouseX, int mouseY, long now) {
         ListTag j = d.getList("journal", Tag.TAG_COMPOUND);
         int cw = W - RAIL_W - 16, h = H - 34;
+        // його захоплення
+        ListTag hobbies = d.getList("hobbies", Tag.TAG_STRING);
+        if (!hobbies.isEmpty()) {
+            MutableComponent hl = Component.translatable("retuzik.ui.hobbies").append(" ");
+            for (int i = 0; i < hobbies.size(); i++) {
+                if (i > 0) hl.append(" · ");
+                hl.append(Component.translatable("retuzik.hobby." + hobbies.getString(i)).withColor(0xFFC8A0));
+            }
+            UiDraw.item(g, new ItemStack(Items.POPPY), cx + 3, cy, 0.75f);
+            g.drawString(this.font, UiDraw.fitComponent(this.font, hl, cw - 20), cx + 17, cy + 2, 0xFFFFB37A, false);
+            cy += 14;
+            h -= 14;
+        }
         // плани, про які він розповів
         ListTag plans = d.getList("plans", Tag.TAG_COMPOUND);
         if (!plans.isEmpty()) {
-            int ph = 14 + Math.min(3, plans.size()) * 11;
+            int ph = 14 + Math.min(3, plans.size()) * 20;
             UiDraw.card(g, cx, cy, cw, ph, UiDraw.alpha(0xFF6EDC8C, 0.1f), UiDraw.alpha(0xFF6EDC8C, 0.6f));
             UiDraw.item(g, new ItemStack(Items.MAP), cx + 3, cy + 1, 0.75f);
             g.drawString(this.font, Component.translatable("retuzik.ui.his_plans"), cx + 17, cy + 3, 0xFF9FF0B5, false);
@@ -1300,9 +1315,14 @@ public class InteractionScreen extends Screen {
                 Component line = planText(p);
                 long left = p.getLong("deadline");
                 String dl = Component.translatable("retuzik.ui.days_left", Math.max(0, left)).getString();
+                int ry = cy + 13 + i * 20;
                 g.drawString(this.font, Component.literal("• ").append(UiDraw.fitComponent(this.font, line, cw - 30 - this.font.width(dl))),
-                        cx + 6, cy + 14 + i * 11, UiDraw.FG, false);
-                g.drawString(this.font, dl, cx + cw - 5 - this.font.width(dl), cy + 14 + i * 11, 0xFF9FF0B5, false);
+                        cx + 6, ry, UiDraw.FG, false);
+                g.drawString(this.font, dl, cx + cw - 5 - this.font.width(dl), ry, 0xFF9FF0B5, false);
+                // як допомогти здійснити план
+                Component how = planHow(p);
+                g.drawString(this.font, Component.literal("→ ").append(UiDraw.fitComponent(this.font, how, cw - 24)), cx + 12, ry + 9, 0xFF8FB8A0, false);
+                if (in(mouseX, mouseY, cx, ry - 1, cw, 19)) this.tooltip = this.font.split(how, 220);
             }
             cy += ph + 4;
             h -= ph + 4;
@@ -1392,6 +1412,26 @@ public class InteractionScreen extends Screen {
         MutableComponent c = Component.translatable("retuzik.plan." + type, name, p.getInt("amount"));
         if (type.equals("collect") || type.equals("catch_fish")) c.append(" (" + p.getInt("progress") + "/" + p.getInt("amount") + ")");
         return c;
+    }
+
+    /** Підказка, як здійснити план (або допомогти йому). */
+    private static Component planHow(CompoundTag p) {
+        String type = p.getString("type");
+        String target = p.getString("target");
+        ResourceLocation id = ResourceLocation.tryParse(target);
+        Component tn = Component.empty();
+        if (id != null && !target.isEmpty()) {
+            tn = switch (type) {
+                case "see_biome" -> Names.biome(id);
+                case "find_structure" -> Names.structure(id);
+                case "visit_dim" -> Names.dimension(id);
+                case "find_block" -> BuiltInRegistries.BLOCK.get(id).getName();
+                case "see_mob", "catch_fish" -> BuiltInRegistries.ENTITY_TYPE.get(id).getDescription();
+                case "collect" -> BuiltInRegistries.ITEM.get(id).getDescription();
+                default -> Component.empty();
+            };
+        }
+        return Component.translatable("retuzik.plan.how." + type, tn, p.getInt("amount"));
     }
 
     private static int journalColor(String type) {

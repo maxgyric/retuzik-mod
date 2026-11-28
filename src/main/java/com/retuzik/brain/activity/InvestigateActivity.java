@@ -41,6 +41,8 @@ public class InvestigateActivity extends Activity {
     public boolean tick(Brain b) {
         if (this.target == null || !this.target.isAlive() || --this.timeout <= 0) return false;
         b.cat.getLookControl().setLookAt(this.target, 20f, 20f);
+        // обережна цікавість: ближче до незнайомого — пригнувшись
+        if (b.cat.distanceTo(this.target) < 5) b.cat.crouchFor(6);
         if (b.cat.movement().hasArrived()) {
             return --this.watchTicks > 0;
         }

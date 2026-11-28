@@ -33,11 +33,23 @@ public class SleepActivity extends Activity {
         if (Math.sqrt(bed.distSqr(b.cat.blockPosition())) > 96) return 0;
         float f = b.needs().fatigue;
         if (b.perception.threat > 0.15f) return 0;
-        if (b.order().is(Order.REST)) return 0.97f;
-        boolean free = b.order().is(Order.FREE) || b.order().is(Order.HOME) || b.order().is(Order.GUARD_HOME) || b.order().is(Order.STAY);
+        // «Іди спати»: спить, доки не виспиться повністю (100% бадьорості)
+        if (b.order().is(Order.SLEEP)) return 0.97f;
+        // «Відпочинь» уночі біля дому — краще в ліжку, ніж сидячи
+        if (b.order().is(Order.REST) && b.perception.night && Math.sqrt(bed.distSqr(b.cat.blockPosition())) < 40) return 0.95f;
+        var p = b.perception.player;
+        // ти лягла спати — і він до свого ліжка (хіба що стоїть на варті)
+        if (p != null && p.isSleeping() && !b.order().is(Order.STAY) && !b.order().is(Order.GUARD)) return 0.95f;
         if (f > 0.9f) return 0.86f;              // уже падає з ніг — доручення почекає
+        boolean free = b.order().is(Order.FREE) || b.order().is(Order.HOME) || b.order().is(Order.GUARD_HOME);
         if (!free) return 0;
-        if (b.perception.night && f > 0.25f) return 0.72f;
+        if (b.perception.night) {
+            // ніч — час спати, коли ти вдома/поруч із його ліжком (або тебе немає); а якщо ти
+            // пішла кудись уночі — він з тобою, доки не втомиться
+            boolean youNearBed = p == null || p.blockPosition().distSqr(bed) < 48 * 48;
+            if (youNearBed) return 0.9f;
+            return f > 0.6f ? 0.72f : 0;
+        }
         if (f > 0.7f) return 0.7f;
         return 0;
     }
@@ -88,18 +100,28 @@ public class SleepActivity extends Activity {
         b.sleeping = true;
         b.cat.setPosture(RetuzikEntity.POSTURE_SLEEP);
         float f = b.needs().fatigue;
-        boolean ordered = b.order().is(Order.REST);
+        boolean ordered = b.order().is(Order.SLEEP);
         if (b.perception.threat > 0.3f) {
             b.cat.speaker().say(Speaker.Priority.URGENT, "sleep.woken_danger");
             return false;
         }
-        if (ordered && f < 0.05f) {
+        if (ordered) {
+            if (f > 0f) return true;
+            // виспався повністю
+            b.cat.speaker().say(Speaker.Priority.NORMAL, "sleep.full");
             b.cat.clearOrder();
             return false;
         }
-        if (!ordered && !b.perception.night && f < 0.15f) return false;
-        if (!ordered && b.perception.night && f < 0.01f && b.cat.getRandom().nextInt(400) == 0) return false;
-        return true;
+        if (b.order().is(Order.REST) && !b.perception.night && f < 0.05f) {
+            b.cat.speaker().say(Speaker.Priority.NORMAL, "rest.done");
+            b.cat.clearOrder();
+            return false;
+        }
+        // уночі спить до ранку (а не прокидається, щойно трохи відпочив); удень — доки не виспиться
+        if (b.perception.night) return true;
+        var p = b.perception.player;
+        if (p != null && p.isSleeping()) return true;
+        return f >= 0.02f || b.cat.getRandom().nextInt(200) != 0;
     }
 
     @Override

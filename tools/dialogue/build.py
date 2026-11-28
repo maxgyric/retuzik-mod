@@ -1,6 +1,6 @@
 """Збирає джерела реплік (*.py) у JSON-файли мода: data/retuzik/retuzik_dialogue/*.json."""
 import json, os
-import items_specific, items_generic, world, actions, orders, creatures, more, talk2, talk3, talk4
+import items_specific, items_generic, world, actions, orders, creatures, more, talk2, talk3, talk4, talk5
 
 OUT = os.path.join(os.path.dirname(__file__), "../../src/main/resources/data/retuzik/retuzik_dialogue")
 
@@ -31,6 +31,7 @@ for name, d, c in [
     ("more.json", more.M, "Додаткові варіанти для базових категорій"),
     ("talk2.json", talk2.T, "Образа, сон, смерть гравця, нові доручення, їжа, перки, розмови з контексту"),
     ("talk4.json", talk4.T, "Прощання, жарти, поразка, дорога, відпочинок, Край, створення візера"),
+    ("talk5.json", talk5.T, "Прогулянки, захоплення, будівництво, камінь, пошук, сон досхочу"),
     ("talk3.json", talk3.T, "Ліжко й сон, смерть, страхи, що робить гравець, справжні спостереження, вибачення, плани"),
 ]:
     n, k = dump(name, d, c)

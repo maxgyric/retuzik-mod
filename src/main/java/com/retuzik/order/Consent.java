@@ -40,6 +40,10 @@ public final class Consent {
         if (order == Order.FREE || order == Order.QUIET || order == Order.SPEAK || order == Order.SCOUT) {
             return new Decision(Verdict.ACCEPT, "ok", 1f);
         }
+        if (order == Order.SLEEP) {
+            if (cat.catBed() == null) return new Decision(Verdict.REFUSE, "no_bed", 0f);
+            return new Decision(Verdict.ACCEPT, "ok", 1f);
+        }
         if (order == Order.REST) {
             return n.fatigue < 0.15f && p.playfulness > 0.6f
                     ? new Decision(Verdict.RELUCTANT, "not_tired", 0.5f) : new Decision(Verdict.ACCEPT, "ok", 1f);
@@ -109,6 +113,10 @@ public final class Consent {
                 yield hasPick ? null : "no_pickaxe";
             }
             case GATHER_WOOD -> null; // руками теж можна, просто повільно
+            case GATHER_STONE -> !cat.settings().blocks() ? "blocks_off" : null; // без кірки — копає землю
+            case BUILD_WALL -> !cat.settings().blocks() ? "blocks_off" : null;
+            case BUILD_SHELTER -> !cat.settings().blocks() ? "blocks_off"
+                    : cat.skills().level(Skill.BUILDING) < com.retuzik.build.BuildJob.Kind.SHELTER.minLevel ? "no_skill_build" : null;
             default -> null;
         };
     }

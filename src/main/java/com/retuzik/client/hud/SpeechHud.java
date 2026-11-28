@@ -54,8 +54,10 @@ public final class SpeechHud implements LayeredDraw.Layer {
         int lineH = font.lineHeight + 1;
         int boxW = textW + 12;
         int boxH = 4 + lineH * lines.size() + 1;
-        // прямо над хотбаром (без підпису імені — й так зрозуміло, хто говорить)
-        int bottom = screenH - 23 - ClientConfig.SPEECH_OFFSET.get();
+        // над хотбаром, смужкою досвіду й серцями/їжею (щоб нічого не закривати); без підпису імені
+        int hud = Math.max(39, Math.max(mc.gui.leftHeight, mc.gui.rightHeight));
+        if (mc.gameMode != null && !mc.gameMode.canHurtPlayer()) hud = 39; // творчий: серць немає
+        int bottom = screenH - hud - 3 - ClientConfig.SPEECH_OFFSET.get();
         int lift = (int) ((1f - Math.min(1f, age / FADE_IN)) * 4); // ледь «підпливає» на появі
         int x0 = (screenW - boxW) / 2;
         int y0 = bottom - boxH + lift;

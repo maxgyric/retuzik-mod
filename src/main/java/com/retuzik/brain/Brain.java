@@ -50,13 +50,29 @@ public final class Brain {
                 new BossEvadeActivity(), new FleeActivity(), new com.retuzik.brain.activity.WaryActivity(), new FightActivity(), new SeekFoodActivity(),
                 new HuntActivity(), new com.retuzik.brain.activity.FoodGatherActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
                 new ShelterActivity(), new RestActivity(), new com.retuzik.brain.activity.SleepActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
-                new GatherActivity(GatherActivity.Mode.ORE), new CraftActivity(), new CollectItemsActivity(),
+                new GatherActivity(GatherActivity.Mode.ORE), new GatherActivity(GatherActivity.Mode.STONE), new CraftActivity(), new CollectItemsActivity(),
+                new com.retuzik.brain.activity.SearchActivity(), new com.retuzik.brain.activity.HobbyActivity(),
+                new com.retuzik.brain.activity.WalkActivity(), new com.retuzik.brain.activity.BuildActivity(),
                 new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new com.retuzik.brain.activity.PlanActivity(), new ExploreActivity(),
                 new IdleActivity());
     }
 
     /** Спить (удома біля ліжка) — для потреб це відпочинок. */
     public boolean sleeping;
+    /** Скільки тіків доручення «простоює»: погодився, а робить інше (тоді — іде шукати). */
+    public int orderStall;
+
+    /** Пішов гуляти сам — не тягнутися за гравцем. */
+    public boolean outOnWalk() {
+        for (Activity a : this.activities) if (a instanceof com.retuzik.brain.activity.WalkActivity w) return w.isOut();
+        return false;
+    }
+
+    /** Чим займається в улюбленій справі (для меню), або null. */
+    @Nullable
+    public com.retuzik.hobby.Hobbies.Hobby currentHobby() {
+        return this.current instanceof com.retuzik.brain.activity.HobbyActivity h ? h.current() : null;
+    }
 
     public Mind mind() {
         return this.cat.mind();
@@ -121,6 +137,14 @@ public final class Brain {
             this.switchTo(best, bestScore);
         } else {
             this.currentScore = bestScore;
+        }
+        // погодився на справу, а займається чимось іншим? — рахуємо простій
+        var o = this.order().order;
+        String id = this.current == null ? null : this.current.id;
+        if (!com.retuzik.brain.activity.SearchActivity.searchable(o) || com.retuzik.brain.activity.SearchActivity.fulfils(id, o)) {
+            this.orderStall = 0;
+        } else if (!com.retuzik.brain.activity.SearchActivity.pause(id) || "search".equals(id)) {
+            this.orderStall += 10;
         }
     }
 

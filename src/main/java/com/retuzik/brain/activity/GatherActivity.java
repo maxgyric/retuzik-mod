@@ -39,7 +39,7 @@ import java.util.Set;
  * Дерево рубає знизу вгору, доки дістає; верхівку, до якої не дотягнутися, лишає.
  */
 public class GatherActivity extends Activity {
-    public enum Mode { WOOD, ORE }
+    public enum Mode { WOOD, ORE, STONE }
 
     private final Mode mode;
     private final List<BlockPos> queue = new ArrayList<>();
@@ -54,14 +54,58 @@ public class GatherActivity extends Activity {
     @Nullable
     private BlockPos clearing;
     private int deliverIn;
+    /** Дерева, до яких не вдалося пробитися, — тимчасово не чіпати (інакше «застрягав» на одному). */
+    private final java.util.Map<BlockPos, Long> skip = new java.util.HashMap<>();
+    /** Пробивається крізь листя до стовбура (як гравець, що прорубує гущавину). */
+    private boolean tunnel;
+    private int tunnelSteps;
+    private double tunnelBest;
+    @Nullable
+    private String lastCant;
+    /** Для каменю: копає поруч із попереднім блоком, а не стрибає по всій місцевості. */
+    @Nullable
+    private BlockPos lastBroken;
 
     public GatherActivity(Mode mode) {
-        super(mode == Mode.WOOD ? "gather_wood" : "gather_ore", mode == Mode.WOOD ? "рубає дерево" : "добуває руду");
+        super(switch (mode) { case WOOD -> "gather_wood"; case ORE -> "gather_ore"; case STONE -> "gather_stone"; },
+                switch (mode) { case WOOD -> "рубає дерево"; case ORE -> "добуває руду"; case STONE -> "добуває камінь"; });
         this.mode = mode;
     }
 
     private Order order() {
-        return this.mode == Mode.WOOD ? Order.GATHER_WOOD : Order.GATHER_ORE;
+        return switch (this.mode) { case WOOD -> Order.GATHER_WOOD; case ORE -> Order.GATHER_ORE; case STONE -> Order.GATHER_STONE; };
+    }
+
+    /** Чи блок — те, що він зараз добуває. */
+    private boolean matches(Brain b, BlockState s) {
+        return switch (this.mode) {
+            case WOOD -> s.is(BlockTags.LOGS);
+            case ORE -> s.is(Tags.Blocks.ORES);
+            case STONE -> hasPick(b) ? isNaturalStone(s) : isSoil(s);
+        };
+    }
+
+    private static boolean hasPick(Brain b) {
+        return b.cat.inventory().canHarvest(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())
+                && b.cat.inventory().count(st -> st.getItem() instanceof PickaxeItem) > 0;
+    }
+
+    /** Природний камінь (не цегла й не те, що поставив гравець із бруківки). */
+    public static boolean isNaturalStone(BlockState s) {
+        return s.is(net.minecraft.world.level.block.Blocks.STONE) || s.is(net.minecraft.world.level.block.Blocks.DEEPSLATE)
+                || s.is(net.minecraft.world.level.block.Blocks.GRANITE) || s.is(net.minecraft.world.level.block.Blocks.DIORITE)
+                || s.is(net.minecraft.world.level.block.Blocks.ANDESITE) || s.is(net.minecraft.world.level.block.Blocks.TUFF)
+                || s.is(net.minecraft.world.level.block.Blocks.CALCITE) || s.is(net.minecraft.world.level.block.Blocks.SANDSTONE)
+                || s.is(net.minecraft.world.level.block.Blocks.NETHERRACK) || s.is(net.minecraft.world.level.block.Blocks.BLACKSTONE)
+                || s.is(net.minecraft.world.level.block.Blocks.BASALT) || s.is(net.minecraft.world.level.block.Blocks.END_STONE);
+    }
+
+    /** Земля, пісок, гравій, глина — це можна копати й лапами. */
+    public static boolean isSoil(BlockState s) {
+        return s.is(net.minecraft.world.level.block.Blocks.DIRT) || s.is(net.minecraft.world.level.block.Blocks.COARSE_DIRT)
+                || s.is(net.minecraft.world.level.block.Blocks.SAND) || s.is(net.minecraft.world.level.block.Blocks.RED_SAND)
+                || s.is(net.minecraft.world.level.block.Blocks.GRAVEL) || s.is(net.minecraft.world.level.block.Blocks.CLAY)
+                || s.is(net.minecraft.world.level.block.Blocks.SOUL_SAND) || s.is(net.minecraft.world.level.block.Blocks.SOUL_SOIL);
     }
 
     @Override
@@ -72,6 +116,7 @@ public class GatherActivity extends Activity {
         if (b.cat.inventory().isFull()) return 0;
         if (b.order().is(this.order())) return b.perception.threat > 0.5f ? 0.3f : 0.85f;
         if (!b.order().is(Order.FREE) || now < this.cooldownUntil) return 0;
+        if (this.mode == Mode.STONE) return 0; // камінь — лише за дорученням (чи для будівництва)
         // самостійно — лише навчений, спокійний, бадьорий і з інструментом
         if (!b.cat.settings().autonomous()) return 0;
         if (b.cat.skills().level(Skill.INDEPENDENCE) < 2 || b.personality().independence < 0.45f) return 0;
@@ -93,14 +138,29 @@ public class GatherActivity extends Activity {
         this.done = 0;
         this.stuckTicks = 0;
         this.idleTicks = 0;
+        this.tunnel = false;
+        this.lastBroken = null;
+        long now0 = b.cat.level().getGameTime();
+        this.skip.values().removeIf(t -> t < now0);
         if (!this.findTarget(b)) {
-            this.noTargetUntil = b.cat.level().getGameTime() + 600;
             if (b.order().is(this.order())) {
-                b.cat.speaker().say(Speaker.Priority.URGENT, this.mode == Mode.WOOD ? "gather.no_trees" : "gather.no_ore");
-                b.cat.clearOrder();
+                if (this.lastCant != null) {
+                    // є що, але не можна (лава, інструмент, навичка) — уже пояснив
+                    this.noTargetUntil = now0 + 600;
+                    b.cat.clearOrder();
+                } else {
+                    // поруч немає — піде пошукати (SearchActivity), а за кілька секунд спробує знову
+                    this.noTargetUntil = now0 + 140;
+                    b.cat.speaker().say(Speaker.Priority.NORMAL, switch (this.mode) {
+                        case WOOD -> "gather.no_trees"; case ORE -> "gather.no_ore"; case STONE -> "gather.no_stone"; });
+                }
+            } else {
+                this.noTargetUntil = now0 + 600;
             }
         } else if (b.order().is(this.order())) {
-            b.cat.speaker().say(Speaker.Priority.NORMAL, this.mode == Mode.WOOD ? "gather.wood.start" : "gather.ore.start");
+            b.cat.speaker().say(Speaker.Priority.NORMAL, switch (this.mode) {
+                case WOOD -> "gather.wood.start"; case ORE -> "gather.ore.start";
+                case STONE -> hasPick(b) ? "gather.stone.start" : "gather.soil.start"; });
         }
     }
 
@@ -114,13 +174,28 @@ public class GatherActivity extends Activity {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         String reasonCant = null;
         BlockState cantState = null;
+        boolean pick = hasPick(b);
+        BlockPos from = this.mode == Mode.STONE && this.lastBroken != null ? this.lastBroken : c;
+        if (this.mode == Mode.STONE) r = 10;
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 for (int dy = -4; dy <= 6; dy++) {
                     m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
                     BlockState s = level.getBlockState(m);
+                    if (this.mode == Mode.STONE) {
+                        if (!(pick ? isNaturalStone(s) : isSoil(s)) || !exposed(level, m)) continue;
+                        if (!this.okToDig(b, m)) continue;
+                        if (lavaNear(level, m)) continue;
+                        double d = m.distSqr(from) + 0.3 * m.distSqr(c);
+                        if (d < bd) {
+                            bd = d;
+                            best = m.immutable();
+                        }
+                        continue;
+                    }
                     if (this.mode == Mode.WOOD) {
                         if (!s.is(BlockTags.LOGS) || !this.isTreeBase(level, m)) continue;
+                        if (this.skip.containsKey(m)) continue;
                         // дерево біля лави — ні; над водою — лише якщо не боїться води (або не дуже обережний)
                         if (lavaNear(level, m)) {
                             reasonCant = "lava";
@@ -154,6 +229,7 @@ public class GatherActivity extends Activity {
                 }
             }
         }
+        this.lastCant = best == null && b.order().is(this.order()) ? reasonCant : null;
         if (best == null) {
             if ("tool".equals(reasonCant) && !b.cat.knowledge().knows("mech:tool_tiers", KnowledgeLevel.SURFACE)) {
                 // спробував — не піддається: висновок про інструменти
@@ -168,13 +244,41 @@ public class GatherActivity extends Activity {
             return false;
         }
         if (this.mode == Mode.WOOD) {
+            this.tunnel = false;
+            this.tunnelSteps = 0;
+            this.tunnelBest = Double.MAX_VALUE;
             List<BlockPos> logs = this.treeLogs(level, best);
-            // без «Цілого дерева» (Добування 4) — лише стовбур до висоти лап
-            if (!com.retuzik.skill.SkillEffects.has(b.cat, Skill.GATHERING, "whole_tree") && logs.size() > 3) logs = logs.subList(0, 3);
+            // без «Цілого дерева» (Добування 4) і без «Підставки» (Будівництво 1) — лише те, до чого
+            // дотягнеться з землі (стоячи на місці зрубаного стовбура — колоди до ~6 блоків заввишки)
+            if (!this.canClimbTree(b)) {
+                int top = best.getY() + 5;
+                logs = new ArrayList<>(logs.stream().filter(p -> p.getY() <= top).toList());
+            }
             this.queue.addAll(logs);
         }
         else this.queue.add(best);
         return !this.queue.isEmpty();
+    }
+
+    /**
+     * Чи можна тут копати: не біля дому (там твої споруди), не під собою чи тобою, і не так,
+     * щоб на голову обвалився пісок.
+     */
+    private boolean okToDig(Brain b, BlockPos p) {
+        if (b.cat.places().isNear(Places.Kind.HOME, b.cat.level().dimension(), p, 16)) return false;
+        if (p.equals(b.cat.blockPosition().below())) return false;
+        var pl = b.perception.player;
+        if (pl != null && (p.equals(pl.blockPosition().below()) || p.equals(pl.blockPosition()))) return false;
+        BlockState above = b.cat.level().getBlockState(p.above());
+        if (above.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) return false;
+        // не руйнувати те, що схоже на будівлю: поруч дошки, цегла, скло, двері
+        for (Direction d : Direction.values()) {
+            BlockState n = b.cat.level().getBlockState(p.relative(d));
+            if (n.is(BlockTags.PLANKS) || n.is(BlockTags.DOORS) || n.is(net.minecraft.world.level.block.Blocks.GLASS)
+                    || n.is(BlockTags.STONE_BRICKS) || n.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)
+                    || n.is(BlockTags.BEDS) || n.is(net.minecraft.world.level.block.Blocks.TORCH)) return false;
+        }
+        return true;
     }
 
     /** Колода, що стоїть на землі (основа дерева), а не частина будинку. */
@@ -264,17 +368,28 @@ public class GatherActivity extends Activity {
     @Override
     public boolean tick(Brain b) {
         if (b.order().is(this.order()) && b.order().expired(b.cat.level().getGameTime())) {
+            if (this.backToBuild(b)) return false;
             b.cat.speaker().say(Speaker.Priority.NORMAL, "gather.done");
             b.cat.clearOrder();
             return false;
         }
         if (b.cat.inventory().isFull()) {
+            if (this.backToBuild(b)) return false;
             b.cat.speaker().say(Speaker.Priority.NORMAL, "inv.full");
             if (b.order().is(this.order())) b.cat.clearOrder();
             return false;
         }
         BlockBreaker br = b.cat.breaker();
-        if (b.order().is(this.order()) && --this.deliverIn <= 0) {
+        var job = b.cat.buildJob();
+        boolean forBuild = this.mode == Mode.STONE && job != null && job.gatheringMaterials;
+        if (forBuild && b.cat.inventory().countBuildBlocks() >= Math.min(job.remaining(b.cat.level()).size(), 20)) {
+            // назбирав на будову — повертаємося будувати
+            job.gatheringMaterials = false;
+            b.order().set(BuildActivity.orderFor(job.kind), b.order().issuer, b.cat.level().getGameTime(), null);
+            b.cat.speaker().say(Speaker.Priority.NORMAL, "build.resume");
+            return false;
+        }
+        if (b.order().is(this.order()) && !forBuild && --this.deliverIn <= 0) {
             this.deliverIn = 30;
             b.cat.deliverToIssuer(this::wanted);
         }
@@ -294,6 +409,7 @@ public class GatherActivity extends Activity {
             this.stand = null;
             return true;
         }
+        if (this.queue.isEmpty() && !this.pillar.isEmpty()) return this.descend(b);
         if (this.queue.isEmpty()) {
             if (this.done > 0 && this.mode == Mode.WOOD) {
                 b.cat.memory().record(MemoryEvent.CHOPPED_TREE, "", b.cat.level().getGameTime());
@@ -301,6 +417,7 @@ public class GatherActivity extends Activity {
             // ще одне дерево/руда, якщо це доручення
             if (b.order().is(this.order()) && this.findTarget(b)) return true;
             if (b.order().is(this.order())) {
+                if (this.backToBuild(b)) return false;
                 b.cat.speaker().say(Speaker.Priority.NORMAL, "gather.done");
                 b.cat.clearOrder();
             } else {
@@ -311,7 +428,7 @@ public class GatherActivity extends Activity {
         BlockPos target = this.queue.get(0);
         Level level = b.cat.level();
         BlockState st = level.getBlockState(target);
-        if (st.isAir() || (this.mode == Mode.WOOD ? !st.is(BlockTags.LOGS) : !st.is(Tags.Blocks.ORES))) {
+        if (st.isAir() || !this.matches(b, st)) {
             this.queue.remove(0);
             return true;
         }
@@ -329,14 +446,24 @@ public class GatherActivity extends Activity {
             br.start(target);
             return true;
         }
+        if (this.tunnel) return this.tunnelStep(b, target);
+        // колода високо в кроні, а він стоїть у стовбурі — підставити під себе блок і піднятися
+        if (this.mode == Mode.WOOD && this.canClimbTree(b) && this.pillar.size() < 8
+                && Math.hypot(target.getX() + 0.5 - b.cat.getX(), target.getZ() + 0.5 - b.cat.getZ()) < 0.8
+                && target.getY() - b.cat.getBlockY() >= 4 && b.cat.inventory().buildBlockSlot() >= 0) {
+            return this.pillarStep(b);
+        }
         if (this.stand == null) {
             this.stand = this.findStand(b, target);
-            if (this.stand == null && this.mode == Mode.WOOD && reach < 9) {
-                // дерево в гущавині: пробиратися крізь листя, що попереду
-                BlockPos block = this.obstruction(b, target);
-                if (block != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(block)) <= 4.4) {
-                    this.clearing = block;
-                    br.start(block);
+            if (this.stand == null && this.mode == Mode.WOOD) {
+                // дерево в гущавині: підійти якомога ближче й прорубуватися крізь листя
+                double hd = Math.sqrt(b.cat.blockPosition().distSqr(new BlockPos(target.getX(), b.cat.getBlockY(), target.getZ())));
+                if (hd < 24) {
+                    this.tunnel = true;
+                    this.tunnelSteps = 0;
+                    this.tunnelBest = Double.MAX_VALUE;
+                    b.cat.movement().moveTo(target, b.speed(1.0), 2.0);
+                    this.stuckTicks = 0;
                     return true;
                 }
             }
@@ -344,6 +471,7 @@ public class GatherActivity extends Activity {
                 // не дістати (верхівка дерева) — пропускаємо
                 if (this.done == 0) b.cat.failReason(this.mode == Mode.WOOD ? "tree_unreachable" : "ore_unreachable",
                         SpeechArgs.of("block", st.getBlock().getName()));
+                if (this.mode == Mode.WOOD && this.done == 0) this.skipTree(b, target);
                 this.queue.remove(0);
                 if (this.mode == Mode.WOOD && this.done > 0 && this.queue.stream().allMatch(p -> p.getY() > target.getY() - 1)) {
                     b.cat.speaker().say(Speaker.Priority.CHATTER, "gather.cant_reach_top");
@@ -363,16 +491,198 @@ public class GatherActivity extends Activity {
                 this.stuckTicks = 120;
                 return true;
             }
-            b.cat.failReason(this.mode == Mode.WOOD ? "tree_unreachable" : "ore_unreachable", SpeechArgs.of("block", st.getBlock().getName()));
+            if (this.mode == Mode.WOOD) {
+                this.tunnel = true;
+                this.tunnelSteps = 0;
+                this.tunnelBest = Double.MAX_VALUE;
+                this.stuckTicks = 0;
+                return true;
+            }
+            b.cat.failReason(this.mode == Mode.ORE ? "ore_unreachable" : "block_unreachable", SpeechArgs.of("block", st.getBlock().getName()));
             this.queue.remove(0);
             this.stand = null;
         }
         return true;
     }
 
+    /** Чи вміє залізти вище (підставляючи блоки) — «Ціле дерево» або «Підставка». */
+    private boolean canClimbTree(Brain b) {
+        return com.retuzik.skill.SkillEffects.has(b.cat, Skill.GATHERING, "whole_tree") || b.cat.skills().level(Skill.BUILDING) >= 1;
+    }
+
+    /** Блоки, які він підставив під себе в стовбурі (потім розбере, спускаючись). */
+    private final List<BlockPos> pillar = new ArrayList<>();
+    private boolean pillarJump;
+    private int jumpFromY;
+
+    /** Стрибнути й підставити під себе блок (як гравець, що «стовпиться»). */
+    private boolean pillarStep(Brain b) {
+        Level level = b.cat.level();
+        b.cat.movement().stop();
+        b.cat.getNavigation().stop();
+        if (b.cat.onGround() && !this.pillarJump) {
+            BlockPos head = b.cat.blockPosition().above(2);
+            if (soft(level, head)) {
+                // над головою листя — спершу прибрати
+                this.clearing = head.immutable();
+                b.cat.breaker().start(head);
+                return true;
+            }
+            if (!level.getBlockState(head).isAir()) {
+                // впирається — далі не вийде
+                this.queue.clear();
+                return true;
+            }
+            this.jumpFromY = b.cat.getBlockY();
+            this.pillarJump = true;
+            b.cat.hop();
+            return true;
+        }
+        if (this.pillarJump && b.cat.getY() >= this.jumpFromY + 1.0) {
+            BlockPos at = new BlockPos(b.cat.getBlockX(), this.jumpFromY, b.cat.getBlockZ());
+            int slot = b.cat.inventory().buildBlockSlot();
+            if (slot >= 0 && b.cat.inventory().storage.getItem(slot).getItem() instanceof net.minecraft.world.item.BlockItem bi
+                    && b.cat.placeBlock(at, bi.getBlock().defaultBlockState(), slot)) {
+                this.pillar.add(at);
+                b.cat.gainXp(Skill.BUILDING, 1);
+            }
+            this.pillarJump = false;
+            return true;
+        }
+        if (this.pillarJump && b.cat.onGround() && b.cat.getY() < this.jumpFromY + 0.5) this.pillarJump = false;
+        return true;
+    }
+
+    /** Дерево зрубано — спуститися, розбираючи свій «стовпчик». */
+    private boolean descend(Brain b) {
+        BlockBreaker br = b.cat.breaker();
+        BlockPos top = this.pillar.get(this.pillar.size() - 1);
+        if (b.cat.level().getBlockState(top).isAir()) {
+            this.pillar.remove(this.pillar.size() - 1);
+            return true;
+        }
+        if (b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(top)) > 4.4) {
+            this.pillar.clear(); // відійшов — хай стоїть
+            return true;
+        }
+        if (br.target() == null) br.start(top);
+        if (br.tick() != BlockBreaker.Result.WORKING) this.pillar.remove(this.pillar.size() - 1);
+        return true;
+    }
+
+    /** Добував камінь для будови — повернутися будувати з тим, що є. */
+    private boolean backToBuild(Brain b) {
+        var job = b.cat.buildJob();
+        if (this.mode != Mode.STONE || job == null || !job.gatheringMaterials) return false;
+        job.gatheringMaterials = false;
+        if (b.cat.inventory().buildBlockSlot() < 0) {
+            b.cat.setBuildJob(null);
+            b.cat.speaker().say(Speaker.Priority.URGENT, "build.no_materials");
+            b.cat.clearOrder();
+            return true;
+        }
+        b.order().set(BuildActivity.orderFor(job.kind), b.order().issuer, b.cat.level().getGameTime(), null);
+        b.cat.speaker().say(Speaker.Priority.NORMAL, "build.resume");
+        return true;
+    }
+
+    private void skipTree(Brain b, BlockPos log) {
+        // основа дерева — найнижча колода в черзі або сама ця
+        BlockPos base = log;
+        for (BlockPos q : this.queue) if (q.getY() < base.getY()) base = q;
+        this.skip.put(base.immutable(), b.cat.level().getGameTime() + 6000);
+        this.skip.put(log.immutable(), b.cat.level().getGameTime() + 6000);
+    }
+
+    /** «Мʼякий» блок, який можна прорубати руками: листя, ліани, кущі, трава. */
+    private static boolean soft(Level level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (s.isAir()) return false;
+        return (s.is(BlockTags.LEAVES) || s.canBeReplaced() || s.is(net.minecraft.world.level.block.Blocks.VINE)
+                || s.is(BlockTags.REPLACEABLE_BY_TREES) || s.is(net.minecraft.world.level.block.Blocks.BAMBOO)
+                || s.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH) || s.is(net.minecraft.world.level.block.Blocks.COCOA))
+                && s.getDestroySpeed(level, p) >= 0 && s.getFluidState().isEmpty();
+    }
+
+    private static boolean passable(Level level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty() && !s.is(BlockTags.LEAVES);
+    }
+
+    /**
+     * Крок «прорубування» до стовбура: якщо попереду (на рівні ніг чи голови) листя — рубає його,
+     * інакше робить крок уперед; уступ — запригує. Здається лише тоді, коли попереду камінь чи
+     * вода, а довкола не обійти, або коли за 40 кроків так і не наблизився.
+     */
+    private boolean tunnelStep(Brain b, BlockPos target) {
+        Level level = b.cat.level();
+        BlockBreaker br = b.cat.breaker();
+        // з того місця, де стоїть, уже дістає? (перевірка нагорі tick-у)
+        double hd = Math.hypot(target.getX() + 0.5 - b.cat.getX(), target.getZ() + 0.5 - b.cat.getZ());
+        if (hd < this.tunnelBest - 0.3) {
+            this.tunnelBest = hd;
+            this.stuckTicks = 0;
+        }
+        if (++this.stuckTicks > 160 || this.tunnelSteps > 60) {
+            this.tunnel = false;
+            b.cat.failReason("tree_unreachable", SpeechArgs.of("block", level.getBlockState(target).getBlock().getName()));
+            this.skipTree(b, target);
+            this.queue.clear();
+            return true;
+        }
+        if (b.cat.movement().hasTarget() && !b.cat.movement().hasArrived() && b.cat.getNavigation().isInProgress()) return true;
+        // лінія погляду до колоди перекрита листям? — рубати те, що ближче
+        BlockPos see = this.obstruction(b, target);
+        if (see != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(see)) <= 4.4 && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(target)) < 7) {
+            this.clearing = see;
+            br.start(see);
+            this.tunnelSteps++;
+            return true;
+        }
+        BlockPos feet = b.cat.blockPosition();
+        double dx = target.getX() + 0.5 - b.cat.getX(), dz = target.getZ() + 0.5 - b.cat.getZ();
+        Direction main = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
+        Direction side = Math.abs(dx) > Math.abs(dz) ? (dz > 0 ? Direction.SOUTH : Direction.NORTH) : (dx > 0 ? Direction.EAST : Direction.WEST);
+        for (Direction d : new Direction[]{main, side, side.getOpposite()}) {
+            BlockPos f = feet.relative(d);
+            // уступ на блок угору — тоді перевіряємо на рівень вище
+            boolean step = !passable(level, f) && !soft(level, f) && !level.getBlockState(f).is(BlockTags.LOGS)
+                    && (passable(level, f.above()) || soft(level, f.above()));
+            BlockPos at = step ? f.above() : f;
+            for (BlockPos q : new BlockPos[]{at, at.above()}) {
+                if (soft(level, q)) {
+                    this.clearing = q.immutable();
+                    br.start(q);
+                    this.tunnelSteps++;
+                    return true;
+                }
+            }
+            if (level.getBlockState(at).is(BlockTags.LOGS) || level.getBlockState(at.above()).is(BlockTags.LOGS)) {
+                // уперся в стовбур — значить, уже поруч: колоду рубатиме основна гілка
+                this.tunnel = false;
+                return true;
+            }
+            if (passable(level, at) && passable(level, at.above())) {
+                if (step) b.cat.hop();
+                b.cat.movement().moveTo(at, b.speed(0.9), 0.15);
+                this.tunnelSteps++;
+                return true;
+            }
+        }
+        // з усіх боків тверде — не пробитися
+        this.stuckTicks = 1000;
+        return true;
+    }
+
     /** Що з того, що він добуває, — «твоє» (віддає одразу). */
     private boolean wanted(net.minecraft.world.item.ItemStack s) {
         if (this.mode == Mode.WOOD) return s.is(net.minecraft.tags.ItemTags.LOGS);
+        if (this.mode == Mode.STONE) return s.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS) || s.is(Tags.Items.COBBLESTONES)
+                || s.is(net.minecraft.world.item.Items.DIRT) || s.is(net.minecraft.world.item.Items.SAND) || s.is(net.minecraft.world.item.Items.RED_SAND)
+                || s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.FLINT) || s.is(net.minecraft.world.item.Items.CLAY_BALL)
+                || s.is(net.minecraft.world.item.Items.GRANITE) || s.is(net.minecraft.world.item.Items.DIORITE) || s.is(net.minecraft.world.item.Items.ANDESITE)
+                || s.is(net.minecraft.world.item.Items.TUFF) || s.is(net.minecraft.world.item.Items.CALCITE) || s.is(net.minecraft.world.item.Items.SANDSTONE)
+                || s.is(net.minecraft.world.item.Items.NETHERRACK) || s.is(net.minecraft.world.item.Items.SOUL_SAND) || s.is(net.minecraft.world.item.Items.SOUL_SOIL);
         return s.is(Tags.Items.RAW_MATERIALS) || s.is(Tags.Items.GEMS) || s.is(Tags.Items.ORES) || s.is(Tags.Items.DUSTS)
                 || s.is(net.minecraft.world.item.Items.COAL) || s.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS)
                 || s.is(net.minecraft.world.item.Items.QUARTZ) || s.is(net.minecraft.world.item.Items.LAPIS_LAZULI);
@@ -408,7 +718,8 @@ public class GatherActivity extends Activity {
         Level level = b.cat.level();
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
-        for (BlockPos p : BlockPos.betweenClosed(target.offset(-3, -3, -3), target.offset(3, 1, 3))) {
+        // униз — до 6 блоків: стати можна й на місці вже зрубаного стовбура, під кроною
+        for (BlockPos p : BlockPos.betweenClosed(target.offset(-3, -6, -3), target.offset(3, 1, 3))) {
             if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir()) continue;
             BlockState floor = level.getBlockState(p.below());
             if (floor.getCollisionShape(level, p.below()).isEmpty() || !level.getFluidState(p).isEmpty()) continue;
@@ -425,9 +736,14 @@ public class GatherActivity extends Activity {
 
     private void onBroken(Brain b, BlockPos pos, boolean dropped) {
         this.done++;
-        if (b.order().is(this.order())) b.cat.deliverToIssuer(this::wanted);
+        var job = b.cat.buildJob();
+        if (b.order().is(this.order()) && !(job != null && job.gatheringMaterials)) b.cat.deliverToIssuer(this::wanted);
         long now = b.cat.level().getGameTime();
-        if (this.mode == Mode.WOOD) {
+        if (this.mode == Mode.STONE) {
+            this.lastBroken = pos.immutable();
+            b.cat.gainXp(Skill.GATHERING, 1);
+            b.cat.gainXp(Skill.BUILDING, 0.5f);
+        } else if (this.mode == Mode.WOOD) {
             b.cat.gainXp(Skill.GATHERING, 2);
         } else {
             b.cat.places().forget(Places.Kind.ORE, b.cat.level().dimension(), pos);
@@ -454,5 +770,6 @@ public class GatherActivity extends Activity {
         this.queue.clear();
         this.stand = null;
         this.clearing = null;
+        this.tunnel = false;
     }
 }

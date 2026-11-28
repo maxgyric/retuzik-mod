@@ -1,227 +1,346 @@
 {
-  "cat.meow": {
-    "subtitle": "subtitles.retuzik.cat.meow",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 1.0,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 1.0,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 1.06,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 1.06,
-        "volume": 1.0
-      }
-    ]
-  },
-  "cat.joy": {
-    "subtitle": "subtitles.retuzik.cat.joy",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 1.22,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 1.22,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 1.3,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 1.3,
-        "volume": 1.0
-      }
-    ]
-  },
-  "cat.surprise": {
-    "subtitle": "subtitles.retuzik.cat.surprise",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 1.32,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 1.32,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 1.18,
-        "volume": 0.9
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 1.18,
-        "volume": 0.9
-      }
-    ]
-  },
-  "cat.displeased": {
-    "subtitle": "subtitles.retuzik.cat.displeased",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 0.78,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 0.78,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 0.72,
-        "volume": 0.9
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 0.72,
-        "volume": 0.9
-      }
-    ]
-  },
-  "cat.fear": {
-    "subtitle": "subtitles.retuzik.cat.fear",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 1.5,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 1.5,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 1.4,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 1.4,
-        "volume": 1.0
-      }
-    ]
-  },
-  "cat.pain": {
-    "subtitle": "subtitles.retuzik.cat.pain",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow_short1",
-        "pitch": 1.6,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow_short2",
-        "pitch": 1.6,
-        "volume": 1.0
-      }
-    ]
-  },
-  "cat.warn": {
-    "subtitle": "subtitles.retuzik.cat.warn",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 0.86,
-        "volume": 1.0
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 0.86,
-        "volume": 1.0
-      }
-    ]
-  },
-  "cat.help": {
-    "subtitle": "subtitles.retuzik.cat.help",
-    "sounds": [
-      {
-        "name": "retuzik:cat/meow1",
-        "pitch": 1.12,
-        "volume": 0.9
-      },
-      {
-        "name": "retuzik:cat/meow2",
-        "pitch": 1.12,
-        "volume": 0.9
-      }
-    ]
-  },
-  "cat.content": {
-    "subtitle": "subtitles.retuzik.cat.content",
-    "sounds": [
-      {
-        "name": "retuzik:cat/purr1",
-        "pitch": 1.0,
-        "volume": 0.7
-      },
-      {
-        "name": "retuzik:cat/purr2",
-        "pitch": 1.0,
-        "volume": 0.7
-      },
-      {
-        "name": "retuzik:cat/purr3",
-        "pitch": 1.0,
-        "volume": 0.7
-      }
-    ]
-  },
-  "cat.sleep": {
-    "subtitle": "subtitles.retuzik.cat.sleep",
-    "sounds": [
-      {
-        "name": "retuzik:cat/purr1",
-        "pitch": 0.82,
-        "volume": 0.4
-      },
-      {
-        "name": "retuzik:cat/purr2",
-        "pitch": 0.82,
-        "volume": 0.4
-      },
-      {
-        "name": "retuzik:cat/purr3",
-        "pitch": 0.82,
-        "volume": 0.4
-      }
-    ]
-  },
-  "cat.eat": {
-    "subtitle": "subtitles.retuzik.cat.eat",
-    "sounds": [
-      {
-        "name": "retuzik:cat/purr_short1",
-        "pitch": 1.15,
-        "volume": 0.45
-      },
-      {
-        "name": "retuzik:cat/purr_short2",
-        "pitch": 1.15,
-        "volume": 0.45
-      }
-    ]
-  }
+ "cat.meow": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew1",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/mew2",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/mew3",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/mew4",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/trill1",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 3
+   },
+   {
+    "name": "retuzik:cat/trill2",
+    "pitch": 1.0,
+    "volume": 0.85,
+    "weight": 3
+   },
+   {
+    "name": "retuzik:cat/mew_tiny1",
+    "pitch": 1.0,
+    "volume": 0.8
+   },
+   {
+    "name": "retuzik:cat/mew_tiny2",
+    "pitch": 1.0,
+    "volume": 0.8
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.meow"
+ },
+ "cat.content": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/purr1",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr2",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr3",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr4",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr5",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr6",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/trill1",
+    "pitch": 1.05,
+    "volume": 0.7
+   },
+   {
+    "name": "retuzik:cat/trill2",
+    "pitch": 1.05,
+    "volume": 0.7
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.content"
+ },
+ "cat.joy": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/trill1",
+    "pitch": 1.1,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/trill2",
+    "pitch": 1.1,
+    "volume": 0.85,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/mew_tiny1",
+    "pitch": 1.12,
+    "volume": 0.8
+   },
+   {
+    "name": "retuzik:cat/mew_tiny2",
+    "pitch": 1.12,
+    "volume": 0.8
+   },
+   {
+    "name": "retuzik:cat/purr_short1",
+    "pitch": 1.05,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr_short2",
+    "pitch": 1.05,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr4",
+    "pitch": 1.05,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr5",
+    "pitch": 1.05,
+    "volume": 0.6
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.joy"
+ },
+ "cat.surprise": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew_tiny1",
+    "pitch": 1.12,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew_tiny2",
+    "pitch": 1.12,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew4",
+    "pitch": 1.1,
+    "volume": 0.8
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.surprise"
+ },
+ "cat.displeased": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew1",
+    "pitch": 0.86,
+    "volume": 0.75
+   },
+   {
+    "name": "retuzik:cat/mew2",
+    "pitch": 0.86,
+    "volume": 0.75
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.displeased"
+ },
+ "cat.fear": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew_tiny1",
+    "pitch": 1.22,
+    "volume": 0.8
+   },
+   {
+    "name": "retuzik:cat/mew_tiny2",
+    "pitch": 1.22,
+    "volume": 0.8
+   },
+   {
+    "name": "retuzik:cat/mew3",
+    "pitch": 1.18,
+    "volume": 0.8
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.fear"
+ },
+ "cat.pain": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew_tiny1",
+    "pitch": 1.3,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew_tiny2",
+    "pitch": 1.3,
+    "volume": 0.85
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.pain"
+ },
+ "cat.warn": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew1",
+    "pitch": 0.92,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew2",
+    "pitch": 0.92,
+    "volume": 0.85
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.warn"
+ },
+ "cat.help": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/mew3",
+    "pitch": 1.06,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew4",
+    "pitch": 1.06,
+    "volume": 0.85
+   },
+   {
+    "name": "retuzik:cat/mew1",
+    "pitch": 1.06,
+    "volume": 0.85
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.help"
+ },
+ "cat.sleep": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/purr1",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr2",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr3",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr4",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr5",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr6",
+    "pitch": 0.88,
+    "volume": 0.35
+   },
+   {
+    "name": "retuzik:cat/purr_long",
+    "pitch": 0.9,
+    "volume": 0.3
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.sleep"
+ },
+ "cat.eat": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/purr_short1",
+    "pitch": 1.1,
+    "volume": 0.4
+   },
+   {
+    "name": "retuzik:cat/purr_short2",
+    "pitch": 1.1,
+    "volume": 0.4
+   },
+   {
+    "name": "retuzik:cat/purr4",
+    "pitch": 1.1,
+    "volume": 0.4
+   },
+   {
+    "name": "retuzik:cat/purr5",
+    "pitch": 1.1,
+    "volume": 0.4
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.eat"
+ },
+ "cat.pet": {
+  "sounds": [
+   {
+    "name": "retuzik:cat/purr_long",
+    "pitch": 1.0,
+    "volume": 0.6,
+    "weight": 2
+   },
+   {
+    "name": "retuzik:cat/purr1",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr2",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr3",
+    "pitch": 1.0,
+    "volume": 0.6
+   },
+   {
+    "name": "retuzik:cat/purr6",
+    "pitch": 1.0,
+    "volume": 0.6
+   }
+  ],
+  "subtitle": "subtitles.retuzik.cat.pet"
+ }
 }

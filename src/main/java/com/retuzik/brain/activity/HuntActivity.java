@@ -49,16 +49,29 @@ public class HuntActivity extends Activity {
         super("hunt", "полює");
     }
 
-    private static boolean suitable(Brain b, Animal a, boolean starving) {
+    /** Чому дичина поруч не годиться (для пояснення, коли просили полювати). */
+    @Nullable
+    private String rejectReason;
+
+    private boolean suitable(Brain b, Animal a, boolean starving, boolean ordered) {
         int lvl = b.cat.skills().level(Skill.HUNTING);
         boolean small = a instanceof Chicken || a instanceof Rabbit;
         boolean big = (a instanceof Pig || a instanceof Sheep || a instanceof Cow) && !(a instanceof MushroomCow);
         if (!small && !big) return false;
-        if (big && lvl < 3) return false;
-        if (small && lvl < 1 && !starving) return false;
-        if (a.isBaby() || a.isLeashed() || a.hasCustomName()) return false;
-        if (a instanceof TamableAnimal t && t.isTame()) return false;
-        return !inPen(b, a.blockPosition()) && !nearHome(b, a.blockPosition());
+        // сам по собі — лише те, що вже вміє; коли ти просиш — пробує будь-кого (і вчиться)
+        if (!ordered) {
+            if (big && lvl < 3) return false;
+            if (small && lvl < 1 && !starving) return false;
+        }
+        if (a.isBaby() || a.isLeashed() || a.hasCustomName() || (a instanceof TamableAnimal t && t.isTame())) {
+            this.rejectReason = "hunt_baby";
+            return false;
+        }
+        if (inPen(b, a.blockPosition()) || nearHome(b, a.blockPosition())) {
+            this.rejectReason = "hunt_farm";
+            return false;
+        }
+        return true;
     }
 
     /** Поруч огорожа — це чиясь ферма. */
@@ -86,11 +99,14 @@ public class HuntActivity extends Activity {
     @Nullable
     private LivingEntity find(Brain b, boolean starving) {
         boolean fishOnly = b.order().is(Order.FISH);
+        boolean ordered = b.order().is(Order.HUNT);
+        this.rejectReason = null;
         LivingEntity best = null;
         double bd = Double.MAX_VALUE;
-        for (LivingEntity a : b.cat.level().getEntitiesOfClass(LivingEntity.class, b.cat.getBoundingBox().inflate(16, 5, 16),
+        int r = ordered || fishOnly ? 24 : 16;
+        for (LivingEntity a : b.cat.level().getEntitiesOfClass(LivingEntity.class, b.cat.getBoundingBox().inflate(r, 6, r),
                 x -> x.isAlive() && (x instanceof AbstractFish f ? suitableFish(b, f, starving, fishOnly)
-                        : !fishOnly && x instanceof Animal an && suitable(b, an, starving)))) {
+                        : !fishOnly && x instanceof Animal an && this.suitable(b, an, starving, ordered)))) {
             double d = b.cat.distanceToSqr(a);
             if (d < bd) {
                 bd = d;
@@ -110,13 +126,17 @@ public class HuntActivity extends Activity {
         if (!ordered && (h < need || b.cat.inventory().hasFood() || b.perception.food != null)) return 0;
         if (!ordered && !b.order().is(Order.FREE)) return 0;
         LivingEntity a = this.find(b, h > 0.8f);
-        if (a == null) return 0;
+        if (a == null) {
+            if (ordered && this.rejectReason != null) b.cat.failReason(this.rejectReason);
+            return 0;
+        }
         return ordered ? 0.84f : clamp01(0.45f + h * 0.35f);
     }
 
     @Override
     public void start(Brain b) {
         this.prey = this.find(b, b.needs().hunger > 0.8f);
+        this.loot = null;
         this.melee.reset();
         this.timeout = 600;
         b.cat.inventory().equipBestWeapon();
@@ -127,6 +147,24 @@ public class HuntActivity extends Activity {
 
     @Override
     public boolean tick(Brain b) {
+        if (this.loot != null) {
+            // підібрати те, що випало, і (якщо просила ти) одразу віддати
+            if (--this.lootTicks <= 0 || b.cat.position().distanceTo(this.loot) < 0.8) {
+                if (b.order().is(Order.HUNT) || b.order().is(Order.FISH)) {
+                    b.cat.deliverToIssuer(s -> s.has(net.minecraft.core.component.DataComponents.FOOD)
+                            || s.is(net.minecraft.world.item.Items.LEATHER) || s.is(net.minecraft.world.item.Items.FEATHER)
+                            || s.is(net.minecraft.world.item.Items.RABBIT_HIDE) || s.is(net.minecraft.tags.ItemTags.WOOL));
+                }
+                if (b.order().is(Order.HUNT) && ++this.kills >= 3) {
+                    b.cat.speaker().say(Speaker.Priority.NORMAL, "hunt.enough");
+                    b.cat.clearOrder();
+                    this.kills = 0;
+                }
+                return false;
+            }
+            b.cat.movement().moveTo(BlockPos.containing(this.loot), b.speed(1.0), 0.3);
+            return true;
+        }
         if (this.prey == null || --this.timeout <= 0) return false;
         if (!this.prey.isAlive()) {
             b.cat.gainXp(this.prey instanceof AbstractFish ? Skill.FISHING : Skill.HUNTING, 10);
@@ -134,19 +172,32 @@ public class HuntActivity extends Activity {
                     b.cat.level().getGameTime(), true);
             b.cat.speaker().say(Speaker.Priority.NORMAL, "hunt.success");
             b.cat.rememberWorkSpot(this.prey.blockPosition());
-            if (b.order().is(Order.HUNT)) b.cat.clearOrder();
             if (this.prey instanceof AbstractFish) b.cat.plans().onFishCaught();
             if (b.order().is(Order.FISH)) b.cat.speaker().say(Speaker.Priority.NORMAL, "fish.caught");
-            return false;
+            this.loot = this.prey.position();
+            this.lootTicks = 60;
+            return true;
         }
         boolean quick = this.prey instanceof AbstractFish && com.retuzik.skill.SkillEffects.has(b.cat, Skill.FISHING, "quick_paws");
+        // підкрадається пригнувшись, перш ніж кинутися
+        double pd = b.cat.distanceTo(this.prey);
+        if (!(this.prey instanceof AbstractFish) && pd < 7 && pd > 2.2) b.cat.crouchFor(6);
         this.melee.tick(b.cat, this.prey, b.speed(quick ? 1.6 : 1.3));
         return true;
     }
 
+    @Nullable
+    private net.minecraft.world.phys.Vec3 loot;
+    private int lootTicks;
+    private int kills;
+
     @Override
     public void stop(Brain b) {
         this.prey = null;
-        this.cooldownUntil = b.cat.level().getGameTime() + 400;
+        this.loot = null;
+        if (!b.order().is(Order.HUNT) && !b.order().is(Order.FISH)) {
+            this.kills = 0;
+            this.cooldownUntil = b.cat.level().getGameTime() + 400;
+        }
     }
 }

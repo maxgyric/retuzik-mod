@@ -35,7 +35,8 @@ public final class Needs {
             // посидіти, перепочити — допомагає, але слабко; виспатися так не вийде
             fatigue -= dt * (fatigue > 0.5f ? 1f / 900f : 1f / 300f);
         } else {
-            fatigue += dt * (night ? 1f / 900f : 1f / 1500f) + moved * 0.0015f;
+            // бадьорості вистачає на цілий ігровий день активної ходи (раніше сідала за кілька хвилин бігу)
+            fatigue += dt * (night ? 1f / 1500f : 1f / 2600f) + moved * 0.00035f;
         }
         loneliness += playerNear ? -dt / 40f : dt / 600f;
         hunger = Mth.clamp(hunger, 0f, 1f);

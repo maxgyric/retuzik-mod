@@ -144,6 +144,38 @@ public final class CatInventory {
         return this.find(CatInventory::isJunkBlock);
     }
 
+    /**
+     * Чи годиться блок для будівництва: повний твердий блок, що не падає й не має «начинки»
+     * (сундуки, печі), і не цінний (руда, блоки з металів, самоцвітів).
+     */
+    public static boolean isBuildBlock(ItemStack s) {
+        if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        var b = bi.getBlock();
+        var st = b.defaultBlockState();
+        if (b instanceof net.minecraft.world.level.block.FallingBlock || b instanceof net.minecraft.world.level.block.EntityBlock) return false;
+        if (!st.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) return false;
+        if (st.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || st.is(net.neoforged.neoforge.common.Tags.Blocks.STORAGE_BLOCKS)
+                || st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.ICE)) return false;
+        return b != net.minecraft.world.level.block.Blocks.TNT && b != net.minecraft.world.level.block.Blocks.CRAFTING_TABLE
+                && b != net.minecraft.world.level.block.Blocks.SPONGE && b != net.minecraft.world.level.block.Blocks.WET_SPONGE
+                && b != net.minecraft.world.level.block.Blocks.SLIME_BLOCK && b != net.minecraft.world.level.block.Blocks.HONEY_BLOCK
+                && b != net.minecraft.world.level.block.Blocks.BUDDING_AMETHYST && b != net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS
+                && b != net.minecraft.world.level.block.Blocks.MAGMA_BLOCK;
+    }
+
+    /** Слот із блоком для будівництва: спершу непотрібні (земля, бруківка), потім решта, колоди — останніми. */
+    public int buildBlockSlot() {
+        int junk = this.find(CatInventory::isJunkBlock);
+        if (junk >= 0) return junk;
+        int other = this.find(x -> isBuildBlock(x) && !x.is(net.minecraft.tags.ItemTags.LOGS));
+        if (other >= 0) return other;
+        return this.find(CatInventory::isBuildBlock);
+    }
+
+    public int countBuildBlocks() {
+        return this.count(CatInventory::isBuildBlock);
+    }
+
     public static boolean isSafeFood(ItemStack s) {
         if (!s.has(DataComponents.FOOD)) return false;
         return !(s.is(Items.ROTTEN_FLESH) || s.is(Items.SPIDER_EYE) || s.is(Items.POISONOUS_POTATO)

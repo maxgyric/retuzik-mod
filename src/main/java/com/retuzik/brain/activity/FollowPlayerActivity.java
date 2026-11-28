@@ -24,6 +24,8 @@ public class FollowPlayerActivity extends Activity {
         if (b.order().is(Order.COME)) return 0.92f;
         if (b.order().is(Order.FOLLOW)) return d > 3.5 ? 0.9f : 0f;
         if (!b.order().is(Order.FREE) && !b.order().is(Order.GUARD)) return 0;
+        // пішов гуляти сам — повернеться, коли нагуляється
+        if (b.order().is(Order.FREE) && b.outOnWalk()) return 0;
         Relationship r = b.mind().relationship(p);
         float indep = b.personality().independence;
         // наскільки далеко «нормально» відійти: 7..13 блоків залежно від самостійності й привʼязаності

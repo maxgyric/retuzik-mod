@@ -36,7 +36,12 @@ public final class StatusBuilder {
         t.putFloat("lonely", cat.mind().needs.loneliness);
         t.putString("expr", cat.getExpression().key());
         t.putString("activity", cat.brain().currentLabel());
-        t.putString("act", cat.brain().currentId() == null ? "none" : cat.brain().currentId());
+        var hob = cat.brain().currentHobby();
+        t.putString("act", hob != null ? "hobby_" + hob.key() : cat.brain().currentId() == null ? "none" : cat.brain().currentId());
+        // улюблені справи
+        net.minecraft.nbt.ListTag hl = new net.minecraft.nbt.ListTag();
+        for (var h : cat.hobbies().favourites(3)) hl.add(net.minecraft.nbt.StringTag.valueOf(h.key()));
+        t.put("hobbies", hl);
         t.putString("order", cat.orderState().order.key());
         Relationship r = cat.mind().relationship(viewer);
         t.putFloat("trust", r.trust);

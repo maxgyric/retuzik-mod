@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+"""Ключі інтерфейсу для: прогулянок, захоплень, будівництва, каміння, сну досхочу, пошуку,
+підказок до планів. Запуск: python3 tools/lang/ui_keys3.py (після ui_keys.py і ui_keys2.py)."""
+import json, collections, os
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'main', 'resources', 'assets', 'retuzik', 'lang')
+
+# ключ: (укр, рос, англ)
+K = {
+    # доручення
+    'retuzik.order.gather_stone': ('Добудь каменю', 'Добудь камня', 'Get stone'),
+    'retuzik.order.gather_stone.desc': ('Копає природний камінь кіркою (без кірки — землю, пісок, гравій) і віддає тобі.',
+                                        'Копает природный камень киркой (без кирки — землю, песок, гравий) и отдаёт тебе.',
+                                        'Mines natural stone with a pickaxe (dirt, sand or gravel without one) and hands it to you.'),
+    'retuzik.order.walk': ('Погуляй', 'Погуляй', 'Go for a walk'),
+    'retuzik.order.walk.desc': ('Іде гуляти далеко сам (можна й уночі), роздивляється нові місця, збирає цікаве й повертається до тебе з розповіддю.',
+                                'Уходит гулять далеко сам (можно и ночью), разглядывает новые места, собирает интересное и возвращается к тебе с рассказом.',
+                                'Wanders far on his own (even at night), looks at new places, picks up interesting things and comes back with a story.'),
+    'retuzik.order.build_wall': ('Збудуй стіну', 'Построй стену', 'Build a wall'),
+    'retuzik.order.build_wall.desc': ('Стіна 7×3 перед тобою з блоків із рюкзака. Бракує блоків — сам піде добувати.',
+                                      'Стена 7×3 перед тобой из блоков из рюкзака. Не хватает блоков — сам пойдёт добывать.',
+                                      'A 7×3 wall in front of you from blocks in his backpack. Short on blocks? He goes and mines some.'),
+    'retuzik.order.build_shelter': ('Збудуй хатинку', 'Построй домик', 'Build a shelter'),
+    'retuzik.order.build_shelter.desc': ('Хатинка 5×5 з дверним прорізом до тебе й дахом (Будівництво 3). Бракує блоків — піде добувати.',
+                                         'Домик 5×5 с дверным проёмом к тебе и крышей (Строительство 3). Не хватает блоков — пойдёт добывать.',
+                                         'A 5×5 hut with a doorway facing you and a roof (Building 3). Short on blocks? He mines some.'),
+    'retuzik.order.sleep': ('Виспись', 'Выспись', 'Sleep it off'),
+    'retuzik.order.sleep.desc': ('Іде у своє ліжко й спить, доки бадьорість не стане 100%.',
+                                 'Идёт в свою кровать и спит, пока бодрость не станет 100%.',
+                                 'Goes to his bed and sleeps until his energy is back to 100%.'),
+    'retuzik.order.rest.desc': ('Сідає перепочити, скільки захоче; уночі біля дому — лягає в ліжко.',
+                                'Садится передохнуть, сколько захочет; ночью у дома — ложится в кровать.',
+                                'Sits down to rest as long as he likes; at night near home he goes to bed.'),
+    'retuzik.group.build': ('Будова й дім', 'Стройка и дом', 'Building & home'),
+    # що робить
+    'retuzik.activity.search': ('шукає те, що ти просила', 'ищет то, что ты просила', 'searching for what you asked'),
+    'retuzik.activity.hobby': ('займається улюбленою справою', 'занимается любимым делом', 'doing his favourite thing'),
+    'retuzik.activity.hobby_flowers': ('збирає квіти', 'собирает цветы', 'picking flowers'),
+    'retuzik.activity.hobby_mushrooms': ('шукає гриби', 'ищет грибы', 'looking for mushrooms'),
+    'retuzik.activity.hobby_sunbathe': ('гріється на сонечку', 'греется на солнышке', 'sunbathing'),
+    'retuzik.activity.hobby_stalk': ('грається в мисливця', 'играет в охотника', 'playing hunter'),
+    'retuzik.activity.hobby_decorate': ('прикрашає своє місце', 'украшает своё место', 'decorating his spot'),
+    'retuzik.activity.walk': ('гуляє сам по собі', 'гуляет сам по себе', 'out for a walk'),
+    'retuzik.activity.build': ('будує', 'строит', 'building'),
+    'retuzik.activity.gather_stone': ('добуває камінь', 'добывает камень', 'mining stone'),
+    # захоплення
+    'retuzik.ui.hobbies': ('Любить:', 'Любит:', 'Loves:'),
+    'retuzik.hobby.flowers': ('збирати квіти', 'собирать цветы', 'picking flowers'),
+    'retuzik.hobby.mushrooms': ('шукати гриби', 'искать грибы', 'mushroom hunting'),
+    'retuzik.hobby.sunbathe': ('грітися на сонці', 'греться на солнце', 'sunbathing'),
+    'retuzik.hobby.stalk': ('гратися в мисливця', 'играть в охотника', 'playing hunter'),
+    'retuzik.hobby.decorate': ('прикрашати своє місце', 'украшать своё место', 'decorating'),
+    'retuzik.hobby.build': ('будувати', 'строить', 'building'),
+    'retuzik.hobby.walks': ('гуляти далеко', 'гулять далеко', 'long walks'),
+    # як здійснити план
+    'retuzik.plan.how.see_biome': ('Візьми його з собою туди, де %1$s, або скажи «Погуляй» — може, знайде сам.',
+                                   'Возьми его с собой туда, где %1$s, или скажи «Погуляй» — может, найдёт сам.',
+                                   'Take him somewhere with %1$s, or tell him "Go for a walk" — he may find it himself.'),
+    'retuzik.plan.how.find_structure': ('Шукайте разом: «Досліджуй» чи «Погуляй», або відведи його до: %1$s.',
+                                        'Ищите вместе: «Исследуй» или «Погуляй», или отведи его к: %1$s.',
+                                        'Search together ("Explore" or "Go for a walk"), or lead him to: %1$s.'),
+    'retuzik.plan.how.find_block': ('Покажи йому %1$s — сходіть разом у печеру чи шахту.',
+                                    'Покажи ему %1$s — сходите вместе в пещеру или шахту.',
+                                    'Show him %1$s — go into a cave or mine together.'),
+    'retuzik.plan.how.see_mob': ('Знайдіть разом: %1$s. Можна відпустити погуляти — розповість, якщо побачить.',
+                                 'Найдите вместе: %1$s. Можно отпустить погулять — расскажет, если увидит.',
+                                 'Find a %1$s together. Or let him go for a walk — he will tell you if he sees one.'),
+    'retuzik.plan.how.collect': ('Збирає сам у вільний час. Можна дати йому %1$s або взяти туди, де це росте.',
+                                 'Собирает сам в свободное время. Можно дать ему %1$s или взять туда, где это растёт.',
+                                 'He collects it in his free time. You can give him %1$s or take him where it grows.'),
+    'retuzik.plan.how.stars': ('Уночі вийдіть на відкрите місце й побудьте там разом.',
+                               'Ночью выйдите на открытое место и побудьте там вместе.',
+                               'At night go somewhere open and stay there together.'),
+    'retuzik.plan.how.sunset': ('Увечері (перед ніччю) побудьте з ним просто неба.',
+                                'Вечером (перед ночью) побудьте с ним под открытым небом.',
+                                'In the evening, before night, stay under the open sky with him.'),
+    'retuzik.plan.how.swim': ('Сходіть до мілкої води — він спробує сам; підбадьор його.',
+                              'Сходите к мелкой воде — он попробует сам; подбодри его.',
+                              'Go to some shallow water — he will try on his own; cheer him on.'),
+    'retuzik.plan.how.visit_dim': ('Візьми його з собою через портал: %1$s.',
+                                   'Возьми его с собой через портал: %1$s.',
+                                   'Take him through a portal: %1$s.'),
+    'retuzik.plan.how.catch_fish': ('Відведи до води з рибою або дай доручення «Налови риби».',
+                                    'Отведи к воде с рыбой или дай поручение «Налови рыбы».',
+                                    'Take him to water with fish, or give the "Catch fish" order.'),
+    # перки будівництва
+    'retuzik.perk.building.hut': ('Свій куточок', 'Свой уголок', 'Own corner'),
+    'retuzik.perk.building.hut.desc': ('Сам будує навіс над своїм ліжком, якщо воно просто неба.',
+                                       'Сам строит навес над своей кроватью, если она под открытым небом.',
+                                       'Builds a little roof over his bed if it stands in the open.'),
+    'retuzik.perk.building.house': ('Хатинка', 'Домик', 'Hut builder'),
+    'retuzik.perk.building.house.desc': ('Може збудувати хатинку 5×5 на твоє прохання.',
+                                         'Может построить домик 5×5 по твоей просьбе.',
+                                         'Can build a 5×5 hut when you ask.'),
+    'retuzik.skill.building.desc': ('Ставить блоки, як гравець: стовпом угору, містком через яму, будує стіни й хатинки.',
+                                    'Ставит блоки, как игрок: столбом вверх, мостиком через яму, строит стены и домики.',
+                                    'Places blocks like a player: pillars, bridges, walls and huts.'),
+    'retuzik.skill.building.train': ('Попроси збудувати стіну чи хатинку, добути каменю; дивиться, як будуєш ти; ставить блоки сам.',
+                                     'Попроси построить стену или домик, добыть камня; смотрит, как строишь ты; ставит блоки сам.',
+                                     'Ask him to build a wall or a hut, or to get stone; he watches you build and places blocks himself.'),
+    # чому не вийшло
+    'retuzik.fail.block_unreachable': ('не дістає до блока', 'не достаёт до блока', "can't reach the block"),
+    'retuzik.fail.hunt_farm': ('поруч лише чиїсь тварини (загін, дім)', 'рядом только чьи-то животные (загон, дом)', 'only farm animals nearby'),
+    'retuzik.fail.hunt_baby': ('поруч лише малеча чи чиїсь улюбленці', 'рядом только малыши или чьи-то питомцы', 'only babies or pets nearby'),
+    'retuzik.fail.search_hunt': ('обійшов околиці — дичини немає', 'обошёл окрестности — дичи нет', 'searched around — no game'),
+    'retuzik.fail.search_fish': ('обійшов околиці — риби немає', 'обошёл окрестности — рыбы нет', 'searched around — no fish'),
+    'retuzik.fail.search_gather_food': ('обійшов околиці — їжі немає', 'обошёл окрестности — еды нет', 'searched around — no food'),
+    'retuzik.fail.search_gather_wood': ('обійшов околиці — дерев немає', 'обошёл окрестности — деревьев нет', 'searched around — no trees'),
+    'retuzik.fail.search_gather_ore': ('обійшов околиці — відкритої руди немає', 'обошёл окрестности — открытой руды нет', 'searched around — no exposed ore'),
+    'retuzik.fail.search_gather_stone': ('обійшов околиці — немає що копати', 'обошёл окрестности — нечего копать', 'searched around — nothing to dig'),
+    'subtitles.retuzik.cat.pet': ('Ретузік мурчить від ласки', 'Ретузик мурлычет от ласки', 'Retuzik purrs happily'),
+}
+
+for i, lang in enumerate(['uk_ua', 'ru_ru', 'en_us']):
+    p = os.path.join(ROOT, lang + '.json')
+    d = json.load(open(p, encoding='utf-8'), object_pairs_hook=collections.OrderedDict)
+    for k, v in K.items():
+        d[k] = v[i]
+    json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+print('ключів:', len(K))

@@ -26,8 +26,8 @@ public final class CatSettings {
                 case "flee", "wary", "boss_evade", "fight", "shelter" -> SAFETY;
                 case "food", "forage", "hunt", "sleep", "rest" -> NEEDS;
                 case "home", "deposit" -> HOME;
-                case "gather_wood", "gather_ore", "craft", "collect" -> WORK;
-                case "explore", "plan", "investigate" -> EXPLORE;
+                case "gather_wood", "gather_ore", "gather_stone", "craft", "collect", "build" -> WORK;
+                case "explore", "plan", "investigate", "hobby", "walk" -> EXPLORE;
                 case "follow", "socialize", "idle" -> SOCIAL;
                 default -> null;
             };

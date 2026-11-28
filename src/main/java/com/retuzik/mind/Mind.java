@@ -27,6 +27,19 @@ public final class Mind {
     /** Чи зараз дрімає (обирає мозок під час відпочинку). */
     public boolean dozing;
 
+    // ---- епізод «мене вдарили»: спершу зажмурився й злякався → потім розізлився → потім образився
+    /** Тіків від удару; -1 — епізоду немає. */
+    public int hurtTicks = -1;
+    private boolean hurtByPlayer;
+    private int episodeStage;
+    /** Скільки ще триває образа на гравця (тіки). */
+    public int offendedTicks;
+    /** Хто образив. */
+    @org.jetbrains.annotations.Nullable
+    public UUID offendedBy;
+
+    public static final int EP_NONE = 0, EP_ANGRY = 2, EP_OFFENDED = 3, EP_FORGIVEN = 4;
+
     public Personality personality(RandomSource rnd) {
         if (personality == null) personality = Personality.generate(rnd);
         return personality;
@@ -102,19 +115,67 @@ public final class Mind {
 
     public void onHurt(float amount, Player byPlayer) {
         Personality p = personality();
-        emotions.add(Emotion.FEAR, 0.3f + 0.35f * (1.2f - p.courage) + amount * 0.04f);
-        emotions.add(Emotion.SURPRISE, 0.3f);
+        dozing = false;
+        hurtTicks = 0;
+        episodeStage = 0;
+        hurtByPlayer = byPlayer != null;
+        emotions.add(Emotion.SURPRISE, 0.35f);
         if (byPlayer != null) {
+            // від друга — неочікувано: спершу дуже страшно
             Relationship r = relationship(byPlayer);
             r.timesHurtByPlayer++;
             r.addTrust(-0.08f);
             r.addAttachment(-0.03f);
-            // сміливий і упертий — злиться, решта — ображається
-            if (p.courage + p.stubbornness > 1.0f) emotions.add(Emotion.ANGER, 0.45f);
-            else emotions.add(Emotion.SADNESS, 0.45f);
+            emotions.add(Emotion.FEAR, 0.75f + amount * 0.03f);
+            offendedBy = byPlayer.getUUID();
         } else {
-            emotions.add(Emotion.IRRITATION, 0.1f);
+            emotions.add(Emotion.FEAR, 0.3f + 0.35f * (1.2f - p.courage) + amount * 0.04f);
+            emotions.add(Emotion.IRRITATION, 0.15f);
         }
+    }
+
+    /**
+     * Щотіку (сервер). Веде епізод після удару гравця: страх → злість (≈2 с) → образа (≈7 с),
+     * образа тримається хвилини (довше — у впертих) і поступово минає; ласка, їжа й подарунки
+     * пробачають швидше. @return подія для репліки (EP_*).
+     */
+    public int tickEpisode() {
+        int ev = EP_NONE;
+        if (hurtTicks >= 0) {
+            hurtTicks++;
+            if (!hurtByPlayer) {
+                if (hurtTicks > 14) hurtTicks = -1;
+            } else if (hurtTicks == 45 && episodeStage < 2) {
+                episodeStage = 2;
+                emotions.add(Emotion.ANGER, 0.85f);
+                emotions.set(Emotion.FEAR, emotions.get(Emotion.FEAR) * 0.35f);
+                ev = EP_ANGRY;
+            } else if (hurtTicks == 150 && episodeStage < 3) {
+                episodeStage = 3;
+                Personality p = personality();
+                offendedTicks = (int) (2400 * (0.6f + p.stubbornness));
+                emotions.set(Emotion.ANGER, emotions.get(Emotion.ANGER) * 0.3f);
+                emotions.add(Emotion.SADNESS, 0.4f);
+                emotions.add(Emotion.IRRITATION, 0.4f);
+                hurtTicks = -1;
+                ev = EP_OFFENDED;
+            }
+        }
+        if (offendedTicks > 0 && --offendedTicks == 0) {
+            offendedBy = null;
+            emotions.add(Emotion.AFFECTION, 0.2f);
+            ev = EP_FORGIVEN;
+        }
+        return ev;
+    }
+
+    public boolean isOffended() {
+        return offendedTicks > 0;
+    }
+
+    /** Помирилися частково (ласка/їжа/подарунок). factor — яка частка образи лишається. */
+    public void soften(float factor) {
+        if (offendedTicks > 0) offendedTicks = Math.max(1, (int) (offendedTicks * factor));
     }
 
     public void onScaryEvent(float strength) {
@@ -138,11 +199,15 @@ public final class Mind {
 
     // ------------------------------------------------------------ вираз мордочки
     public Expression chooseExpression(boolean playerNear) {
+        if (hurtTicks >= 0 && hurtTicks < 14) return Expression.HURT;
         if (dozing) return Expression.SLEEPING;
         EmotionState e = emotions;
         if (e.get(Emotion.FEAR) > 0.45f) return Expression.SCARED;
         if (e.get(Emotion.ANGER) > 0.5f) return Expression.ANGRY;
+        if (offendedTicks > 0) return Expression.OFFENDED;
+        if (e.get(Emotion.JOY) > 0.7f && e.get(Emotion.SURPRISE) > 0.3f) return Expression.EXCITED;
         if (e.get(Emotion.SURPRISE) > 0.45f) return Expression.SURPRISED;
+        if (affectionTicks > 0 && e.get(Emotion.AFFECTION) > 0.6f) return Expression.LOVE;
         if (affectionTicks > 0 || e.get(Emotion.AFFECTION) > 0.45f) return Expression.CUTE;
         if (e.get(Emotion.SADNESS) > 0.45f) return Expression.SAD;
         if (e.get(Emotion.JOY) > 0.5f) return Expression.HAPPY;
@@ -161,6 +226,7 @@ public final class Mind {
         if (personality != null) t.put("Personality", personality.save());
         t.put("Emotions", emotions.save());
         t.put("Needs", needs.save());
+        t.putInt("Offended", offendedTicks);
         ListTag rel = new ListTag();
         for (Map.Entry<UUID, Relationship> en : relationships.entrySet()) {
             CompoundTag r = en.getValue().save();
@@ -175,6 +241,7 @@ public final class Mind {
         if (t.contains("Personality")) personality = Personality.load(t.getCompound("Personality"));
         emotions.load(t.getCompound("Emotions"));
         needs.load(t.getCompound("Needs"));
+        offendedTicks = t.getInt("Offended");
         relationships.clear();
         ListTag rel = t.getList("Relationships", Tag.TAG_COMPOUND);
         for (int i = 0; i < rel.size(); i++) {

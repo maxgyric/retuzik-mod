@@ -14,7 +14,12 @@ public final class FaceState {
     public final float[] hi = new float[Expression.EYE_ROWS];
     public float vb, vt = 1f;
     public float pupilX = 0.34f, pupilY = 0.58f, pupilW = 0.4f, pupilH = 0.55f;
-    public float shine, eyeScale = 1f;
+    public float shine, eyeScale = 1f, round = 1f, look;
+    /** Яким був вираз минулого кадру — щоб «підстрибнути» очима при зміні настрою. */
+    public Expression lastExpr;
+    public double popStart = -10;
+    /** Згладжена реакція зіниць на світло. */
+    public float lightW = 1f, lightH = 1f;
 
     // решта мордочки
     public float earPitch, earSpread, headTilt, tailDrop, mouth;

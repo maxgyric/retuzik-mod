@@ -19,7 +19,7 @@ import java.util.List;
  * Плавно зʼявляється й зникає, переноситься на кілька рядків, кирилиця відображається шрифтом гри.
  */
 public final class SpeechHud implements LayeredDraw.Layer {
-    private static final int MAX_LINES = 3;
+    private static final int MAX_LINES = 4;
     private static final float FADE_IN = 0.25f, FADE_OUT = 0.6f;
     private static final int NAME_COLOR = 0x8CE06A;
 

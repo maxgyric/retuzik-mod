@@ -55,7 +55,9 @@ public class ExploreActivity extends Activity {
         int expl = b.cat.skills().level(com.retuzik.skill.Skill.EXPLORATION);
         boolean ordered = b.order().is(com.retuzik.order.Order.EXPLORE);
         double leash = (ordered ? 30 : 8 + 10 * b.personality().independence) + 2 * expl;
+        if (com.retuzik.skill.SkillEffects.has(b.cat, com.retuzik.skill.Skill.EXPLORATION, "far")) leash += 10;
         int range = (ordered ? 16 : 10) + expl;
+        if (com.retuzik.skill.SkillEffects.has(b.cat, com.retuzik.skill.Skill.EXPLORATION, "caves")) range += 4;
         for (int i = 0; i < 6; i++) {
             Vec3 v = LandRandomPos.getPos(b.cat, range, 4);
             if (v == null) continue;

@@ -35,7 +35,7 @@ public class FightActivity extends Activity {
     @Nullable
     private LivingEntity pickTarget(Brain b) {
         Player p = b.perception.player;
-        boolean guard = b.order().is(Order.GUARD);
+        boolean guard = b.order().is(Order.GUARD) || b.order().is(Order.GUARD_HOME);
         List<LivingEntity> near = b.cat.level().getEntitiesOfClass(LivingEntity.class,
                 b.cat.getBoundingBox().inflate(guard ? 16 : 10, 5, guard ? 16 : 10),
                 e -> ThreatAssessment.isHostileTarget(e, b.cat));
@@ -46,6 +46,9 @@ public class FightActivity extends Activity {
             if (p != null && p.getLastHurtByMob() == e && p.tickCount - p.getLastHurtByMobTimestamp() < 200) s += 3;
             if (e instanceof Mob m && (m.getTarget() == b.cat || (p != null && m.getTarget() == p))) s += 2;
             if (b.cat.getLastHurtByMob() == e) s += 2.5f;
+            // охорона дому: усе вороже біля дому — ціль
+            if (b.order().is(Order.GUARD_HOME) && b.cat.places().home() != null
+                    && b.cat.places().home().pos().distSqr(e.blockPosition()) < 20 * 20) s += 2f;
             s += 1f - (float) (b.cat.distanceTo(e) / 16.0);
             if (s > bestScore) {
                 bestScore = s;
@@ -92,7 +95,9 @@ public class FightActivity extends Activity {
             this.onWin(b, this.target);
             return false;
         }
-        if (b.cat.getHealth() < b.cat.getMaxHealth() * 0.35f) {
+        // «Відступ» (Бій 4): відходить вчасно; без нього — тягне до останнього
+        float retreatAt = com.retuzik.skill.SkillEffects.has(b.cat, Skill.COMBAT, "retreat") ? 0.35f : 0.2f;
+        if (b.cat.getHealth() < b.cat.getMaxHealth() * retreatAt) {
             b.cat.combatStats().retreats++;
             b.cat.speaker().say(Speaker.Priority.URGENT, "fight.retreat");
             b.mind().emotions.add(Emotion.FEAR, 0.3f);

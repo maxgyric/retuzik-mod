@@ -33,7 +33,7 @@ public final class ClientSelfCheck {
 
         if (model != null) {
             List<String> bones = new ArrayList<>(List.of("root", "body", "head", "arm_l", "arm_r", "leg_l", "leg_r",
-                    "tail1", "tail2", "tail3", "ear_l", "ear_r", "mouth", "ctrl_face",
+                    "tail1", "tail2", "tail3", "ear_l", "ear_r", "ctrl_face", "hand_r", "hand_l", "boot_r", "boot_l",
                     "eye_l", "eye_r", "shine_big_l", "shine_big_r", "shine_small_l", "shine_small_r"));
             for (String s : new String[]{"l", "r"}) {
                 for (int r = 0; r < Expression.EYE_ROWS; r++) {

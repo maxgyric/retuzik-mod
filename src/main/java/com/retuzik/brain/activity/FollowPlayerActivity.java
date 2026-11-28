@@ -28,6 +28,8 @@ public class FollowPlayerActivity extends Activity {
         float indep = b.personality().independence;
         // наскільки далеко «нормально» відійти: 7..13 блоків залежно від самостійності й привʼязаності
         double comfort = 7 + 8 * indep - 5 * r.attachment;
+        // ображений тримається на відстані
+        if (b.mind().isOffended()) comfort += 6;
         if (b.order().is(Order.GUARD)) comfort = 5;
         if (d < comfort) return 0;
         float s = 0.3f + 0.5f * clamp01((d - comfort) / 16.0) + 0.2f * r.attachment + 0.15f * b.needs().loneliness;

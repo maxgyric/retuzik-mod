@@ -108,7 +108,7 @@ public final class RetuzikCommands {
         if (cat == null || s == null) return 0;
         int lvl = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level");
         cat.skills().setLevel(s, lvl);
-        c.getSource().sendSuccess(() -> Component.literal(s.label + " = " + lvl), false);
+        c.getSource().sendSuccess(() -> Component.translatable(s.langKey()).append(" = " + lvl), false);
         return 1;
     }
 

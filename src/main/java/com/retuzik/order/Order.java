@@ -18,7 +18,17 @@ public enum Order {
     GUARD(0.6f, 0.45f, 3 * 60 * 20),   // допоможи в бою
     HUNT(0.25f, 0.4f, 3 * 60 * 20),
     CRAFT(0f, 0.1f, 60 * 20),          // зроби собі інструмент
-    REST(0f, 0f, 0);
+    REST(0f, 0f, 0),
+    GATHER_FOOD(0.1f, 0.35f, 4 * 60 * 20),   // збери їжі (ягоди, дичина, риба)
+    FISH(0.15f, 0.35f, 3 * 60 * 20),         // налови риби
+    DEPOSIT(0f, 0.1f, 2 * 60 * 20),          // склади речі в сундук удома
+    GUARD_HOME(0.5f, 0.3f, 0),               // охороняй дім
+    // миттєві: виконуються одразу, станом не стають
+    GIVE_FOOD(0f, 0f, 0),                    // дай мені їжі
+    GIVE_ALL(0f, 0f, 0),                     // віддай мені все з рюкзака
+    SCOUT(0f, 0f, 0),                        // роззирнися й розкажи, що бачиш
+    QUIET(0f, 0f, 0),                        // помовч
+    SPEAK(0f, 0f, 0);                        // можеш говорити
 
     public final float danger;
     public final float effort;
@@ -29,6 +39,11 @@ public enum Order {
         this.danger = danger;
         this.effort = effort;
         this.duration = duration;
+    }
+
+    /** Миттєве доручення (не стає станом). */
+    public boolean instant() {
+        return this == GIVE_FOOD || this == GIVE_ALL || this == SCOUT || this == QUIET || this == SPEAK;
     }
 
     public String key() {

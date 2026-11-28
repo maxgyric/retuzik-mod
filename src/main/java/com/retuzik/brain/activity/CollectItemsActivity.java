@@ -53,7 +53,7 @@ public class CollectItemsActivity extends Activity {
         if (b.perception.threat > 0.1f) return 0;
         ItemEntity ie = this.find(b);
         if (ie == null) return 0;
-        return isGift(ie) ? 0.6f : 0.5f;
+        return isGift(ie) ? 0.72f : 0.5f;
     }
 
     @Override
@@ -74,6 +74,7 @@ public class CollectItemsActivity extends Activity {
         if (left.isEmpty()) this.item.discard();
         else this.item.setItem(left);
         b.cat.take(this.item, stack.getCount() - left.getCount());
+        b.cat.showCarry(stack);
         b.cat.observer().seeItem(stack, gift ? Knowledge.Contact.EXAMINED : Knowledge.Contact.SAW, gift ? "given" : "ground");
         if (gift && owner instanceof Player p) {
             b.cat.onGift(p, stack);

@@ -120,6 +120,8 @@ public final class WorldObserver {
         if (this.tick % 2 == 1) this.observeGround(level);
         if (this.tick % 3 == 0) this.observeBlocks(level);
         if (this.tick % 5 == 0) this.observeStructure(level);
+        if (this.tick % 5 == 2) this.lookFarForStructures(level);
+        this.senseDanger(level, player);
         if (this.tick % 2 == 0) this.observeCreatures(level);
         if (player != null) this.observePlayerBehaviour(player);
         if (player instanceof ServerPlayer sp && now() >= this.nextProgressCheck) {
@@ -270,7 +272,8 @@ public final class WorldObserver {
             float yaw = this.cat.getYHeadRot() + (rnd.nextFloat() - 0.5f) * 200f;
             float pitch = -50f + rnd.nextFloat() * 80f;
             Vec3 dir = Vec3.directionFromRotation(pitch, yaw);
-            Vec3 end = eye.add(dir.scale(10));
+            // «Орлине око» (Уважність 8) — бачить удвічі далі
+            Vec3 end = eye.add(dir.scale(com.retuzik.skill.SkillEffects.has(this.cat, Skill.PERCEPTION, "eagle_eye") ? 18 : 10));
             BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, this.cat));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             this.seeBlock(level, hit.getBlockPos(), level.getBlockState(hit.getBlockPos()));
@@ -288,7 +291,9 @@ public final class WorldObserver {
         if (kind == ContentKind.ORE) this.cat.places().remember(Places.Kind.ORE, level.dimension(), pos);
         if (kind == ContentKind.WORKSTATION) this.rememberWorkstation(level, pos, state);
         if (k.commented(key)) {
-            if (kind == ContentKind.ORE && ready("ore_notice", 1800) && this.cat.getRandom().nextFloat() < 0.5f) {
+            boolean oreEye = com.retuzik.skill.SkillEffects.has(this.cat, Skill.PERCEPTION, "ore_eye");
+            if (kind == ContentKind.ORE && ready("ore_notice", oreEye ? 700 : 1800) && this.cat.getRandom().nextFloat() < (oreEye ? 0.95f : 0.5f)) {
+                this.cat.gainXp(Skill.PERCEPTION, 2);
                 SpeechArgs a = SpeechArgs.of("block", state.getBlock().getName()).subject(key);
                 this.offer(0.35f, () -> this.cat.speaker().say(Speaker.Priority.NORMAL, a,
                         "ore.notice." + ContentClassifier.id(state.getBlock()).getPath(), "ore.notice"));
@@ -436,6 +441,44 @@ public final class WorldObserver {
             });
         } else if (ready("structure_again:" + id, 12000)) {
             this.offer(0.3f, () -> { this.cat.speaker().say(Speaker.Priority.CHATTER, a, "structure.again." + id.getPath(), "structure.again"); return true; });
+        }
+    }
+
+    /** «Дослідник» (Дослідження 8): помічає споруди вдалині — за 24 блоки попереду. */
+    private void lookFarForStructures(ServerLevel level) {
+        if (!com.retuzik.skill.SkillEffects.has(this.cat, Skill.EXPLORATION, "explorer")) return;
+        Vec3 ahead = this.cat.position().add(Vec3.directionFromRotation(0, this.cat.getYHeadRot()).scale(24));
+        StructureStart st = level.structureManager().getStructureWithPieceAt(BlockPos.containing(ahead), h -> true);
+        if (st == null || !st.isValid()) return;
+        ResourceLocation id = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(st.getStructure());
+        if (id == null || this.cat.knowledge().commented("far:" + id) || this.cat.knowledge().commented("structure:" + id)) return;
+        this.cat.knowledge().markCommented("far:" + id);
+        SpeechArgs a = SpeechArgs.of("structure", Names.structure(id));
+        this.offer(0.75f, () -> this.cat.speaker().say(Speaker.Priority.NORMAL, a, "structure.far"));
+    }
+
+    /** Уважність: «Насторожі» — попереджає про ворога; «Чуття небезпеки» — про лаву біля тебе. */
+    private void senseDanger(ServerLevel level, @Nullable Player player) {
+        if (com.retuzik.skill.SkillEffects.has(this.cat, Skill.PERCEPTION, "alert")) {
+            LivingEntity foe = this.cat.brain().perception.scariest;
+            if (foe != null && foe.isAlive() && ready("warn:" + foe.getId(), 1200) && ready("warn_any", 300)) {
+                SpeechArgs a = SpeechArgs.of("mob", foe.getType().getDescription());
+                this.cat.speaker().say(Speaker.Priority.URGENT, a, "danger.warn");
+                this.cat.gainXp(Skill.PERCEPTION, 1);
+            }
+        }
+        if (player != null && com.retuzik.skill.SkillEffects.has(this.cat, Skill.PERCEPTION, "danger_sense")
+                && this.tick % 2 == 0 && ready("lava_check", 40)) {
+            BlockPos c = player.blockPosition();
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-3, -2, -3), c.offset(3, 1, 3))) {
+                if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) {
+                    if (ready("lava_warn", 1200)) {
+                        this.cat.speaker().say(Speaker.Priority.URGENT, "danger.lava");
+                        this.cat.gainXp(Skill.PERCEPTION, 2);
+                    }
+                    break;
+                }
+            }
         }
     }
 

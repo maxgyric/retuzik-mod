@@ -14,7 +14,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.Cod;
+import net.minecraft.world.entity.animal.Salmon;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.animal.Pig;
@@ -29,6 +32,15 @@ import org.jetbrains.annotations.Nullable;
 public class HuntActivity extends Activity {
     @Nullable
     private LivingEntity prey;
+
+    /** Пороги голоду з урахуванням вузлів дерева. */
+    private static final class SkillEffectsHolder {
+        static float threshold(Brain b) {
+            if (com.retuzik.skill.SkillEffects.has(b.cat, Skill.HUNTING, "stalker")) return 0.45f;
+            if (com.retuzik.skill.SkillEffects.has(b.cat, Skill.FISHING, "master_fisher")) return 0.5f;
+            return 0.55f;
+        }
+    }
     private final Melee melee = new Melee();
     private int timeout;
     private long cooldownUntil;
@@ -62,12 +74,23 @@ public class HuntActivity extends Activity {
         return b.cat.places().isNear(Places.Kind.HOME, b.cat.level().dimension(), p, 24);
     }
 
+    /** Риба (Рибалка): тріска завжди «лапами», лосось — з рівня 2; дуже голодний — будь-коли. */
+    private static boolean suitableFish(Brain b, AbstractFish f, boolean starving, boolean ordered) {
+        if (!f.isInWater() || f.hasCustomName() || f.isPersistenceRequired()) return false;
+        int lvl = b.cat.skills().level(Skill.FISHING);
+        if (f instanceof Salmon) return lvl >= 2 && (ordered || starving || b.needs().hunger > 0.55f);
+        if (f instanceof Cod) return ordered || starving || (lvl >= 2 && b.needs().hunger > 0.55f);
+        return false;
+    }
+
     @Nullable
-    private Animal find(Brain b, boolean starving) {
-        Animal best = null;
+    private LivingEntity find(Brain b, boolean starving) {
+        boolean fishOnly = b.order().is(Order.FISH);
+        LivingEntity best = null;
         double bd = Double.MAX_VALUE;
-        for (Animal a : b.cat.level().getEntitiesOfClass(Animal.class, b.cat.getBoundingBox().inflate(16, 4, 16),
-                x -> x.isAlive() && suitable(b, x, starving))) {
+        for (LivingEntity a : b.cat.level().getEntitiesOfClass(LivingEntity.class, b.cat.getBoundingBox().inflate(16, 5, 16),
+                x -> x.isAlive() && (x instanceof AbstractFish f ? suitableFish(b, f, starving, fishOnly)
+                        : !fishOnly && x instanceof Animal an && suitable(b, an, starving)))) {
             double d = b.cat.distanceToSqr(a);
             if (d < bd) {
                 bd = d;
@@ -80,11 +103,13 @@ public class HuntActivity extends Activity {
     @Override
     public float score(Brain b) {
         if (b.cat.level().getGameTime() < this.cooldownUntil || b.perception.threat > 0.15f) return 0;
-        boolean ordered = b.order().is(Order.HUNT);
+        boolean ordered = b.order().is(Order.HUNT) || b.order().is(Order.FISH);
         float h = b.needs().hunger;
-        if (!ordered && (h < 0.6f || b.cat.inventory().hasFood() || b.perception.food != null)) return 0;
+        // «Ловець» (Полювання 5) і «Майстер-рибалка» полюють уже з помірного голоду
+        float need = SkillEffectsHolder.threshold(b);
+        if (!ordered && (h < need || b.cat.inventory().hasFood() || b.perception.food != null)) return 0;
         if (!ordered && !b.order().is(Order.FREE)) return 0;
-        Animal a = this.find(b, h > 0.8f);
+        LivingEntity a = this.find(b, h > 0.8f);
         if (a == null) return 0;
         return ordered ? 0.84f : clamp01(0.45f + h * 0.35f);
     }
@@ -104,15 +129,17 @@ public class HuntActivity extends Activity {
     public boolean tick(Brain b) {
         if (this.prey == null || --this.timeout <= 0) return false;
         if (!this.prey.isAlive()) {
-            b.cat.gainXp(Skill.HUNTING, 10);
+            b.cat.gainXp(this.prey instanceof AbstractFish ? Skill.FISHING : Skill.HUNTING, 10);
             b.cat.memory().record(MemoryEvent.HUNTED, com.retuzik.entity.RetuzikEntity.typeKey(this.prey.getType()),
                     b.cat.level().getGameTime(), true);
             b.cat.speaker().say(Speaker.Priority.NORMAL, "hunt.success");
             b.cat.rememberWorkSpot(this.prey.blockPosition());
             if (b.order().is(Order.HUNT)) b.cat.clearOrder();
+            if (b.order().is(Order.FISH)) b.cat.speaker().say(Speaker.Priority.NORMAL, "fish.caught");
             return false;
         }
-        this.melee.tick(b.cat, this.prey, b.speed(1.3));
+        boolean quick = this.prey instanceof AbstractFish && com.retuzik.skill.SkillEffects.has(b.cat, Skill.FISHING, "quick_paws");
+        this.melee.tick(b.cat, this.prey, b.speed(quick ? 1.6 : 1.3));
         return true;
     }
 

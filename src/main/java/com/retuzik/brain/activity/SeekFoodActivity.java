@@ -142,6 +142,7 @@ public class SeekFoodActivity extends Activity {
                     stack.shrink(1);
                     if (stack.isEmpty()) this.food.discard();
                     else this.food.setItem(stack);
+                    b.cat.showCarry(one);
                     this.eat(b, one, false);
                     return false;
                 }
@@ -210,6 +211,7 @@ public class SeekFoodActivity extends Activity {
         this.chestCooldownUntil = level.getGameTime() + 1200;
         if (taken.isEmpty()) return false;
         b.cat.memory().record(MemoryEvent.ATE_FROM_CHEST, "", level.getGameTime());
+        b.cat.showCarry(taken);
         b.cat.speaker().say(Speaker.Priority.NORMAL, SpeechArgs.of("item", taken.getHoverName()), "food.from_chest");
         this.eat(b, taken, true);
         return false;

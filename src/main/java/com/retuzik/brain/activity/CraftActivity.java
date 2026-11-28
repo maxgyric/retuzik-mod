@@ -100,6 +100,12 @@ public class CraftActivity extends Activity {
                 return false;
             }
             boolean needTable = !this.smallRecipe(b, step);
+            if (needTable && b.cat.skills().level(Skill.CRAFTING) < 2) {
+                // великі рецепти — лише з «Верстаком» (Майстрування 2)
+                b.cat.speaker().say(Speaker.Priority.NORMAL, SpeechArgs.of("item", step.getDescription()), "craft.need_skill");
+                this.finishOrder(b);
+                return false;
+            }
             if (needTable) {
                 this.table = this.findOrPlaceTable(b);
                 if (this.table == null) {
@@ -124,7 +130,8 @@ public class CraftActivity extends Activity {
         }
         b.cat.movement().stop();
         if (++this.workTicks % 8 == 0) b.cat.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-        if (this.workTicks < 30) return true;
+        int need = com.retuzik.skill.SkillEffects.has(b.cat, Skill.CRAFTING, "master") ? 15 : 30;
+        if (this.workTicks < need) return true;
         this.workTicks = 0;
         ItemStack result = this.plan.result().copy();
         if (CraftingHelper.craft(b.cat, this.plan)) {

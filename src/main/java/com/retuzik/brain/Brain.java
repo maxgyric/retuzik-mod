@@ -48,7 +48,7 @@ public final class Brain {
         // порядок не важливий — вирішують оцінки; тут лише перелік усього, що він уміє
         this.activities = List.of(
                 new BossEvadeActivity(), new FleeActivity(), new FightActivity(), new SeekFoodActivity(),
-                new HuntActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
+                new HuntActivity(), new com.retuzik.brain.activity.FoodGatherActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
                 new ShelterActivity(), new RestActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
                 new GatherActivity(GatherActivity.Mode.ORE), new CraftActivity(), new CollectItemsActivity(),
                 new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new ExploreActivity(),
@@ -77,9 +77,13 @@ public final class Brain {
     /** Швидкість з урахуванням утоми. */
     public double speed(double base) {
         float f = needs().fatigue;
-        if (f > Needs.EXHAUSTED) return base * 0.75;
-        if (f > Needs.TIRED) return base * 0.9;
-        return base;
+        // Навігація: +2% за рівень; Скрытність 1: у глибокій темряві йде обережно
+        double s = base * (1 + 0.02 * this.cat.skills().level(com.retuzik.skill.Skill.NAVIGATION));
+        if (com.retuzik.skill.SkillEffects.has(this.cat, com.retuzik.skill.Skill.STEALTH, "soft_paws")
+                && this.cat.level().getBiome(this.cat.blockPosition()).is(net.minecraft.world.level.biome.Biomes.DEEP_DARK)) s *= 0.7;
+        if (f > Needs.EXHAUSTED) return s * 0.75;
+        if (f > Needs.TIRED) return s * 0.9;
+        return s;
     }
 
     public void tick() {

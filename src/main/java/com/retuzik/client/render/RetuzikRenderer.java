@@ -37,7 +37,8 @@ public class RetuzikRenderer extends GeoEntityRenderer<RetuzikEntity> {
         HandItemsLayer(RetuzikRenderer r) {
             super(r, (bone, cat) -> switch (bone.getName()) {
                 case "hand_r" -> cat.getMainHandItem();
-                case "hand_l" -> cat.getOffhandItem();
+                // щойно взятий предмет він тримає в лівій лапі й роздивляється
+                case "hand_l" -> cat.getCarried().isEmpty() ? cat.getOffhandItem() : cat.getCarried();
                 default -> null;
             }, (bone, cat) -> null);
         }
@@ -50,10 +51,15 @@ public class RetuzikRenderer extends GeoEntityRenderer<RetuzikEntity> {
         @Override
         protected void renderStackForBone(PoseStack ps, GeoBone bone, ItemStack stack, RetuzikEntity cat,
                                           MultiBufferSource buf, float partial, int light, int overlay) {
-            // предмет вздовж руки, вістрям уперед — як ItemInHandLayer у гравця
+            // Простір GeckoLib = простір ванільної моделі після scale(-1,-1,1), тобто поворот на 180° навколо Z.
+            // Повертаємо його й далі робимо рівно те саме, що ванільний ItemInHandLayer від плеча.
+            boolean left = "hand_l".equals(bone.getName());
+            ps.mulPose(Axis.ZP.rotationDegrees(180f));
             ps.mulPose(Axis.XP.rotationDegrees(-90f));
-            ps.translate(0, 0.07, -0.02);
-            super.renderStackForBone(ps, bone, stack, cat, buf, partial, light, overlay);
+            ps.mulPose(Axis.YP.rotationDegrees(180f));
+            ps.translate((left ? -1 : 1) / 16f, 0.125f, -0.625f);
+            net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(cat, stack,
+                    this.getTransformTypeForStack(bone, stack, cat), left, ps, buf, cat.level(), light, overlay, cat.getId());
         }
     }
 

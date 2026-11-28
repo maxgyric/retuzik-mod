@@ -72,7 +72,9 @@ public class GatherActivity extends Activity {
         if (!RetuzikConfig.flag(RetuzikConfig.AUTONOMOUS_WORK, true)) return 0;
         if (b.cat.skills().level(Skill.INDEPENDENCE) < 2 || b.personality().independence < 0.45f) return 0;
         if (b.needs().fatigue > 0.5f || b.needs().hunger > 0.6f || b.perception.threat > 0.05f) return 0;
-        if (b.perception.player == null || b.perception.playerDist > 20) return 0;
+        // «Довірений» (Самостійність 6) працює й далеко від тебе
+        double far = com.retuzik.skill.SkillEffects.has(b.cat, Skill.INDEPENDENCE, "trusted") ? 40 : 20;
+        if (b.perception.player == null || b.perception.playerDist > far) return 0;
         boolean tool = this.mode == Mode.WOOD
                 ? b.cat.inventory().count(s -> s.getItem() instanceof AxeItem) > 0
                 : b.cat.inventory().count(s -> s.getItem() instanceof PickaxeItem) > 0 && b.cat.skills().level(Skill.GATHERING) >= 1;
@@ -150,7 +152,12 @@ public class GatherActivity extends Activity {
             }
             return false;
         }
-        if (this.mode == Mode.WOOD) this.queue.addAll(this.treeLogs(level, best));
+        if (this.mode == Mode.WOOD) {
+            List<BlockPos> logs = this.treeLogs(level, best);
+            // без «Цілого дерева» (Добування 4) — лише стовбур до висоти лап
+            if (!com.retuzik.skill.SkillEffects.has(b.cat, Skill.GATHERING, "whole_tree") && logs.size() > 3) logs = logs.subList(0, 3);
+            this.queue.addAll(logs);
+        }
         else this.queue.add(best);
         return !this.queue.isEmpty();
     }

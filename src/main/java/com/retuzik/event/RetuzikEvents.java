@@ -70,6 +70,10 @@ public final class RetuzikEvents {
         bus.addListener(RetuzikEvents::onJoin);
         bus.addListener(RetuzikEvents::onTravel);
         bus.addListener(RetuzikEvents::onChangedDimension);
+        bus.addListener(LostPlayerTracker::tick);
+        bus.addListener((PlayerEvent.PlayerRespawnEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer sp) LostPlayerTracker.onRespawn(sp);
+        });
     }
 
     /** Коти поруч із гравцем, які його бачать. */
@@ -156,12 +160,17 @@ public final class RetuzikEvents {
             return;
         }
         if (dead instanceof ServerPlayer p) {
-            for (RetuzikEntity c : dead.level().getEntitiesOfClass(RetuzikEntity.class, p.getBoundingBox().inflate(32))) {
+            List<RetuzikEntity> cats = new ArrayList<>();
+            for (RetuzikEntity c : dead.level().getEntitiesOfClass(RetuzikEntity.class, p.getBoundingBox().inflate(64))) {
+                if (c.mind().relationshipOrNull(p.getUUID()) == null) continue;
                 c.memory().record(MemoryEvent.PLAYER_HURT, "died", c.level().getGameTime(), true);
-                c.mind().emotions.add(Emotion.SADNESS, 0.6f);
-                c.mind().emotions.add(Emotion.FEAR, 0.3f);
+                c.mind().emotions.add(Emotion.SADNESS, 0.7f);
+                c.mind().emotions.add(Emotion.FEAR, 0.35f);
+                c.mind().dozing = false;
                 c.speaker().say(Speaker.Priority.URGENT, "player.died");
+                cats.add(c);
             }
+            LostPlayerTracker.onPlayerDied(p, cats);
         }
     }
 

@@ -69,6 +69,7 @@ public final class BlockBreaker {
         float speed = Math.max(1f, tool.getDestroySpeed(state));
         boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
         speed *= 1f + 0.06f * cat.skills().level(Skill.GATHERING);
+        if (com.retuzik.skill.SkillEffects.has(cat, Skill.GATHERING, "swift")) speed *= 1.2f;
         if (cat.isInWater()) speed /= 5f;
         return speed / hardness / (correct ? 30f : 100f);
     }

@@ -195,8 +195,7 @@ def build_geometry():
         bone(f"ear_{side}", "head", [sgn * 2.5, 32.0, -1.0], rotation=[0, 0, sgn * 10], cubes=[
             faced(X(bo, bs), bs, ear_faces), faced(X(to, ts), ts, tip_faces)])
 
-    bone("mouth", "head", [0, 25.2, -4.6], cubes=[
-        faced([-1.0, 24.3, -4.62], [2.0, 0.9, 0.1], solid_uv(MOUTH))])
+    # рота немає: уся міміка — лише очима (вуха й хвіст допомагають)
 
     # руки та ноги — точно як у гравця (права — на -X)
     bone("arm_r", "body", [-5, 22, 0], cubes=[box([-8, 12, -2], [4, 12, 4], [40, 16]),
@@ -204,8 +203,9 @@ def build_geometry():
     bone("arm_l", "body", [5, 22, 0], cubes=[box([4, 12, -2], [4, 12, 4], [32, 48]),
                                               box([4, 12, -2], [4, 12, 4], [48, 48], inflate=0.25)])
     # порожні кістки в долонях: сюди рендер ставить предмет у руці
-    bone("hand_r", "arm_r", [-6, 13, -1])
-    bone("hand_l", "arm_l", [6, 13, -1])
+    # опорні точки предметів у руках — у плечі, як у ванільного гравця (ItemInHandLayer)
+    bone("hand_r", "arm_r", [-5, 22, 0])
+    bone("hand_l", "arm_l", [5, 22, 0])
     # невидимі орієнтири для чобіт (броня на ногах рендериться двома частинами: штани й чоботи)
     inv = {f: {"uv": [INVISIBLE_UV[0] - 0.5, INVISIBLE_UV[1] - 0.5], "uv_size": [1, 1]}
            for f in ("north", "south", "east", "west", "up", "down")}
@@ -479,7 +479,6 @@ def face_overrides(expr, blink=0.0, gaze=(0.0, 0.0), ctrl=(0, 0, 0)):
     for side, sgn in (("l", 1), ("r", -1)):
         f.update(eye_bones(sh, sgn, side, blink, gaze, 1 + 0.5 * pupil_c))
         f[f"ear_{side}"] = {"rx": -math.radians(earx), "rz": sgn * math.radians(earz)}
-    f["mouth"] = {"sy": max(0.001, mouth), "hide": mouth < 0.02}
     f["head"] = {"rz": math.radians(htilt)}
     f["tail1"] = {"rx": math.radians(tail)}
     return f

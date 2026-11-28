@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public final class Speaker {
     public enum Priority {
-        URGENT(40, 200), NORMAL(160, 1200), CHATTER(400, 4800);
+        URGENT(40, 200), NORMAL(120, 900), CHATTER(300, 3600);
 
         final int minGap;
         final int categoryCooldown;
@@ -60,6 +60,10 @@ public final class Speaker {
     /** Спробувати категорії по черзі (від найконкретнішої до загальної). */
     public boolean say(Priority pr, SpeechArgs args, String... categories) {
         long now = this.cat.level().getGameTime();
+        // уві сні мовчить (будять його удар, ласка чи небезпека — вони спершу знімають сон)
+        if (this.cat.mind().dozing) return false;
+        // «помовч» — лише найважливіше
+        if (this.cat.isMuted() && pr != Priority.URGENT) return false;
         double chat = RetuzikConfig.num(RetuzikConfig.CHATTINESS, 1.0);
         if (chat <= 0.001 && pr != Priority.URGENT) return false;
         if (pr == Priority.URGENT) {
@@ -69,9 +73,9 @@ public final class Speaker {
         }
         if (pr == Priority.CHATTER) {
             float soc = this.cat.mind().personality().sociability;
-            float skip = (float) ((0.5f - 0.3f * soc) / Math.max(0.25, chat));
+            float skip = (float) ((0.35f - 0.25f * soc) / Math.max(0.25, chat));
             if (this.cat.getRandom().nextFloat() < skip) {
-                this.quietUntil = now + 600; // цього разу помовчить
+                this.quietUntil = now + 400; // цього разу помовчить
                 return false;
             }
         }

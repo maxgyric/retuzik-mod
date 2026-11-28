@@ -37,7 +37,9 @@ public final class Consent {
         float healthRatio = cat.getHealth() / cat.getMaxHealth();
 
         // прості речі (підійди, стій, відпочинь, роби що хочеш) — майже завжди так
-        if (order == Order.FREE) return new Decision(Verdict.ACCEPT, "ok", 1f);
+        if (order == Order.FREE || order == Order.QUIET || order == Order.SPEAK || order == Order.SCOUT) {
+            return new Decision(Verdict.ACCEPT, "ok", 1f);
+        }
         if (order == Order.REST) {
             return n.fatigue < 0.15f && p.playfulness > 0.6f
                     ? new Decision(Verdict.RELUCTANT, "not_tired", 0.5f) : new Decision(Verdict.ACCEPT, "ok", 1f);
@@ -45,6 +47,10 @@ public final class Consent {
 
         float w = 0.45f + 0.45f * r.trust + 0.25f * r.attachment
                 - 0.25f * p.independence * p.stubbornness;
+        // Дружба: «Довіра» й «Слухняний» — охочіше погоджується
+        if (com.retuzik.skill.SkillEffects.has(cat, com.retuzik.skill.Skill.FRIENDSHIP, "trust")) w += 0.05f;
+        if (com.retuzik.skill.SkillEffects.has(cat, com.retuzik.skill.Skill.FRIENDSHIP, "listens")) w += 0.1f;
+        if (cat.mind().isOffended()) w -= 0.25f;
         String reason = "mood";
         float worst = 0;
 
@@ -89,7 +95,12 @@ public final class Consent {
     /** Причина, з якої фізично не може (а не не хоче). null — може. */
     public static String cannot(RetuzikEntity cat, Order order) {
         return switch (order) {
-            case HOME -> cat.places().home() == null ? "no_home" : null;
+            case HOME, GUARD_HOME -> cat.places().home() == null ? "no_home" : null;
+            case DEPOSIT -> cat.places().home() == null ? "no_home"
+                    : cat.places().nearest(com.retuzik.memory.Places.Kind.CHEST, cat.places().home().dimension(),
+                    cat.places().home().pos(), 12) == null ? "no_chest" : null;
+            case GIVE_FOOD -> cat.inventory().pickFood(true) < 0 ? "no_food_to_give" : null;
+            case GIVE_ALL -> cat.inventory().freeSlots() == com.retuzik.inventory.CatInventory.SIZE ? "nothing_to_give" : null;
             case GATHER_ORE -> {
                 boolean hasPick = cat.inventory().count(s -> s.getItem() instanceof PickaxeItem) > 0;
                 if (cat.skills().level(Skill.GATHERING) < 1) yield "no_skill_ore";

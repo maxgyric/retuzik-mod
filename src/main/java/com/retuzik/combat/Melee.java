@@ -26,6 +26,9 @@ public final class Melee {
         if (this.cooldown <= 0 && cat.hasLineOfSight(target)) {
             int combat = cat.skills().level(Skill.COMBAT);
             this.cooldown = Math.max(10, 22 - combat);
+            // «Хижак» (Полювання 8): по дичині бʼє частіше
+            if ((target instanceof net.minecraft.world.entity.animal.Animal || target instanceof net.minecraft.world.entity.animal.AbstractFish)
+                    && com.retuzik.skill.SkillEffects.has(cat, Skill.HUNTING, "predator")) this.cooldown = Math.max(6, this.cooldown - 6);
             cat.swing(InteractionHand.MAIN_HAND);
             boolean hit = cat.doHurtTarget(target);
             if (hit) cat.gainXp(Skill.COMBAT, 2);

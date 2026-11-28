@@ -64,6 +64,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Byte> DATA_EXPRESSION =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.BYTE);
     /** Поточна репліка і її номер (номер змінюється з кожною новою фразою — так клієнт бачить «нову»). */
+    /** Предмет, який він щойно взяв і тримає в лапі (показ на клієнті). */
+    private static final EntityDataAccessor<ItemStack> DATA_CARRY =
+            SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.ITEM_STACK);
+    private int carryTicks;
     private static final EntityDataAccessor<Component> DATA_SPEECH =
             SynchedEntityData.defineId(RetuzikEntity.class, EntityDataSerializers.COMPONENT);
     private static final EntityDataAccessor<Integer> DATA_SPEECH_ID =
@@ -120,6 +124,12 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     private final java.util.Map<java.util.UUID, Integer> progressStages = new java.util.HashMap<>();
     private final java.util.ArrayDeque<long[]> workSpots = new java.util.ArrayDeque<>();
     private float homeScore;
+    private final com.retuzik.dialogue.ContextTalk talk = new com.retuzik.dialogue.ContextTalk(this);
+    /** Гравець, якого він «загубив» (загинув) і чекає. */
+    @Nullable
+    private java.util.UUID lostPlayer;
+    /** «Помовч»: говорить лише найважливіше. */
+    private boolean muted;
     private int homeCheckIn = 200;
     /** Що лежало в інвентарі, коли гравець його відкрив (щоб помітити подарунки й узяте). */
     @Nullable
@@ -156,7 +166,21 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     /** Не стрибає з висоти, що забере багато здоровʼя; коли поранений — ще обережніший. */
     @Override
     public int getMaxFallDistance() {
-        return this.getHealth() < this.getMaxHealth() * 0.4f ? 1 : 3;
+        int base = this.getHealth() < this.getMaxHealth() * 0.4f ? 1 : 3;
+        return base + (com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.NAVIGATION, "unstuck") ? 1 : 0);
+    }
+
+    /** Скрытність 6 «Непомітний»: вороги помічають його з удвічі меншої відстані. */
+    @Override
+    public double getVisibilityPercent(@Nullable net.minecraft.world.entity.Entity looker) {
+        double v = super.getVisibilityPercent(looker);
+        return com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.STEALTH, "unseen") ? v * 0.5 : v;
+    }
+
+    /** Плавання 5: довго не задихається під водою. */
+    @Override
+    public int getMaxAirSupply() {
+        return com.retuzik.skill.SkillEffects.has(this, com.retuzik.skill.Skill.SWIMMING, "fish_like") ? 900 : 300;
     }
 
     public NavigationMemory getNavMemory() {
@@ -181,6 +205,18 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     public Speaker speaker() {
         return this.speaker;
+    }
+
+    public void setLostPlayer(@Nullable java.util.UUID id) {
+        this.lostPlayer = id;
+    }
+
+    public boolean isMuted() {
+        return this.muted;
+    }
+
+    public void setMuted(boolean m) {
+        this.muted = m;
     }
 
     public com.retuzik.inventory.CatInventory inventory() {
@@ -232,7 +268,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (lvl > 0) {
             this.memory.record(MemoryEvent.SKILL_UP, skill.key() + ":" + lvl, this.level().getGameTime(), true);
             this.speaker.say(Speaker.Priority.URGENT,
-                    com.retuzik.dialogue.SpeechArgs.of("skill", Component.literal(skill.label)).count(lvl),
+                    com.retuzik.dialogue.SpeechArgs.of("skill", Component.translatable(skill.langKey())).count(lvl),
                     "skill.up." + skill.key(), "skill.up");
             this.mind.emotions.add(com.retuzik.mind.Emotion.JOY, 0.3f);
         }
@@ -292,6 +328,10 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.speaker.say(Speaker.Priority.URGENT, "refuse." + d.reason() + "." + order.key(), "refuse." + d.reason(), "refuse");
             return;
         }
+        if (order.instant()) {
+            this.doInstantOrder(player, order);
+            return;
+        }
         if (order == com.retuzik.order.Order.FREE) {
             this.orderState.clear();
             this.speaker.say(Speaker.Priority.URGENT, "order.accept.free");
@@ -309,6 +349,80 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (order == com.retuzik.order.Order.GATHER_WOOD && !com.retuzik.order.Consent.hasAxe(this)) {
             this.speaker.say(Speaker.Priority.NORMAL, "gather.no_axe");
         }
+    }
+
+    /** Миттєві доручення: дати їжі, віддати все, роззирнутися, помовчати / говорити. */
+    private void doInstantOrder(net.minecraft.server.level.ServerPlayer player, com.retuzik.order.Order order) {
+        switch (order) {
+            case GIVE_FOOD -> {
+                int idx = this.inventory.pickFood(true);
+                if (idx < 0) return;
+                ItemStack food = this.inventory.storage.getItem(idx).split(Math.min(4, this.inventory.storage.getItem(idx).getCount()));
+                this.inventory.storage.setChanged();
+                com.retuzik.skill.SkillEffects.throwTo(this, player, food);
+                this.speaker.say(Speaker.Priority.URGENT, com.retuzik.dialogue.SpeechArgs.of("item", food.getHoverName()), "order.accept.give_food");
+            }
+            case GIVE_ALL -> {
+                int n = 0;
+                for (int i = 0; i < com.retuzik.inventory.CatInventory.SIZE; i++) {
+                    ItemStack st = this.inventory.storage.removeItemNoUpdate(i);
+                    if (!st.isEmpty()) {
+                        com.retuzik.skill.SkillEffects.throwTo(this, player, st);
+                        n++;
+                    }
+                }
+                this.inventory.storage.setChanged();
+                this.speaker.say(Speaker.Priority.URGENT, new com.retuzik.dialogue.SpeechArgs().count(n), "order.accept.give_all");
+            }
+            case SCOUT -> this.speak(this.scoutReport());
+            case QUIET -> {
+                this.speaker.say(Speaker.Priority.URGENT, "order.accept.quiet");
+                this.muted = true;
+            }
+            case SPEAK -> {
+                this.muted = false;
+                this.speaker.say(Speaker.Priority.URGENT, "order.accept.speak");
+            }
+            default -> {}
+        }
+    }
+
+    /** «Роззирнися»: короткий звіт про те, що довкола, — лише з того, що він справді бачить і памʼятає. */
+    private Component scoutReport() {
+        var out = Component.literal("Осмотрелся! ");
+        var level = this.level();
+        var enemies = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, this.getBoundingBox().inflate(24, 8, 24),
+                e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy);
+        if (enemies.isEmpty()) {
+            out.append("Врагов рядом не вижу. ");
+        } else {
+            var nearest = enemies.stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).get();
+            out.append("Врагов вокруг: " + enemies.size() + ", ближе всех — ").append(nearest.getType().getDescription()).append(". ");
+        }
+        var ore = this.places.nearest(com.retuzik.memory.Places.Kind.ORE, level.dimension(), this.blockPosition(), 24);
+        if (ore != null && level.getBlockState(ore).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)) {
+            out.append("Неподалёку руда: ").append(level.getBlockState(ore).getBlock().getName()).append(". ");
+        }
+        boolean lava = false;
+        for (var q : net.minecraft.core.BlockPos.betweenClosed(this.blockPosition().offset(-6, -3, -6), this.blockPosition().offset(6, 2, 6))) {
+            if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) {
+                lava = true;
+                break;
+            }
+        }
+        if (lava) out.append("Осторожно, рядом лава! ");
+        long t = level.getDayTime() % 24000;
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            if (t > 9000 && t < 12500) out.append("Скоро стемнеет. ");
+            else if (t >= 12500 && t < 23000) out.append("Сейчас ночь — держись рядом. ");
+        }
+        var home = this.places.home();
+        if (home != null && home.dimension().equals(level.dimension())) {
+            out.append("До дома " + (int) Math.sqrt(home.pos().distSqr(this.blockPosition())) + " блоков.");
+        } else if (home == null) {
+            out.append("Дома у нас пока нет.");
+        }
+        return out;
     }
 
     public void clearOrder() {
@@ -405,7 +519,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     public void speak(Component text) {
         Component t = text;
         String plain = t.getString();
-        if (plain.length() > 160) t = Component.literal(plain.substring(0, 159) + "…");
+        if (plain.length() > 260) t = Component.literal(plain.substring(0, 259) + "…");
         this.entityData.set(DATA_SPEECH, t);
         this.entityData.set(DATA_SPEECH_ID, this.entityData.get(DATA_SPEECH_ID) + 1);
         if (this.speechToChat && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
@@ -426,6 +540,18 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
 
     public int getSpeechId() {
         return this.entityData.get(DATA_SPEECH_ID);
+    }
+
+    /** Узяв предмет — тримає його в лапі ~2 с і роздивляється (лише показ, сам предмет уже в рюкзаку). */
+    public void showCarry(ItemStack stack) {
+        if (stack.isEmpty()) return;
+        this.entityData.set(DATA_CARRY, stack.copyWithCount(1));
+        this.carryTicks = 45;
+        this.swing(net.minecraft.world.InteractionHand.OFF_HAND);
+    }
+
+    public ItemStack getCarried() {
+        return this.entityData.get(DATA_CARRY);
     }
 
     /** Клієнт: помітити нову репліку. Те, що кіт «сказав» до нашої появи поруч, не показуємо. */
@@ -528,6 +654,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         super.defineSynchedData(builder);
         builder.define(DATA_EXPRESSION, (byte) Expression.NEUTRAL.ordinal());
         builder.define(DATA_SPEECH, Component.empty());
+        builder.define(DATA_CARRY, ItemStack.EMPTY);
         builder.define(DATA_SPEECH_ID, 0);
     }
 
@@ -563,9 +690,28 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         this.navMemory.decay(this.level().getGameTime());
         if (this.petCooldown > 0) this.petCooldown--;
 
+        if (this.carryTicks > 0 && --this.carryTicks == 0) this.entityData.set(DATA_CARRY, ItemStack.EMPTY);
+        // гравець, якого він чекав після смерті, знову поруч — радісна зустріч
+        if (this.lostPlayer != null && this.tickCount % 10 == 0) {
+            Player lp = this.level().getPlayerByUUID(this.lostPlayer);
+            if (lp != null && lp.isAlive() && lp.distanceToSqr(this) < 14 * 14) {
+                this.lostPlayer = null;
+                this.mind.emotions.add(com.retuzik.mind.Emotion.JOY, 0.8f);
+                this.mind.emotions.set(com.retuzik.mind.Emotion.SADNESS, 0f);
+                this.speaker.say(Speaker.Priority.URGENT, "player.reunion");
+            }
+        }
+        switch (this.mind.tickEpisode()) {
+            case com.retuzik.mind.Mind.EP_ANGRY -> this.speaker.say(Speaker.Priority.URGENT, "hurt.angry");
+            case com.retuzik.mind.Mind.EP_OFFENDED -> this.speaker.say(Speaker.Priority.URGENT, "hurt.offended");
+            case com.retuzik.mind.Mind.EP_FORGIVEN -> this.speaker.say(Speaker.Priority.NORMAL, "offended.forgive");
+            default -> {}
+        }
         if (this.tickCount % 20 == 0) {
             this.tickMindSecond();
             this.observer.tickSecond();
+            com.retuzik.skill.SkillEffects.tickSecond(this);
+            this.talk.tickSecond();
             if (this.orderState.expired(this.level().getGameTime())) {
                 this.speaker.say(Speaker.Priority.NORMAL, "order.expired." + this.orderState.order.key(), "order.expired");
                 this.clearOrder();
@@ -628,9 +774,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             this.lastScaryType = null;
         }
         // балачки без приводу — коли спокійно й гравець поруч
-        if (perc.player != null && perc.playerDist < 10 && perc.threat < 0.05f && this.getRandom().nextInt(45) == 0) {
-            this.speaker.say(Speaker.Priority.CHATTER, "memory_talk", "observation", "chatter");
-        }
+        // балачки без приводу — тепер у ContextTalk (говорить про те, що бачить і знає)
         // як у гравця: ситий — потроху лікується, голодний — ні
         if (this.mind.needs.hunger < 0.6f && this.getHealth() < this.getMaxHealth() && ++this.regenTimer >= 4) {
             this.regenTimer = 0;
@@ -768,26 +912,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
     @Override
     protected InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        // Shift + ПКМ порожньою рукою — меню взаємодії; Shift + ПКМ із предметом — віддати предмет
-        if (player.isShiftKeyDown() && hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
-            if (stack.isEmpty()) {
-                if (this.level().isClientSide) clientOpenMenu.accept(this);
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
-            }
-            if (!this.level().isClientSide) {
-                ItemStack give = stack.copy();
-                ItemStack left = this.inventory.add(give);
-                int given = stack.getCount() - left.getCount();
-                if (given <= 0) {
-                    this.speaker.say(Speaker.Priority.URGENT, "inv.full");
-                } else {
-                    ItemStack gift = give.copyWithCount(given);
-                    if (!player.getAbilities().instabuild) stack.shrink(given);
-                    this.observer.seeItem(gift, com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
-                    this.onGift(player, gift);
-                    this.inventory.equipBetterArmor();
-                }
-            }
+        // Shift + ПКМ — меню взаємодії (із будь-чим у руці). Дати предмет — викинути його поруч (Q).
+        if (player.isShiftKeyDown()) {
+            if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && this.level().isClientSide) clientOpenMenu.accept(this);
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
         FoodProperties food = stack.get(DataComponents.FOOD);
@@ -797,9 +924,16 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
             }
             if (!this.level().isClientSide) {
                 boolean wasHungry = this.mind.needs.hunger > 0.6f;
+                boolean offended = this.mind.isOffended();
                 this.mind.onFed(player, food.nutrition());
                 this.memory.record(MemoryEvent.FED, typeKeyItem(stack), this.level().getGameTime());
-                this.speaker.say(Speaker.Priority.URGENT, wasHungry ? "thanks_food_hungry" : null, "thanks_food");
+                this.showCarry(stack.copyWithCount(1));
+                if (offended) {
+                    this.mind.soften(0.4f);
+                    this.speaker.say(Speaker.Priority.URGENT, "offended.food");
+                } else {
+                    this.speaker.say(Speaker.Priority.URGENT, wasHungry ? "thanks_food_hungry" : null, "thanks_food");
+                }
                 if (!player.getAbilities().instabuild) stack.shrink(1);
                 this.triggerAction("eat");
                 this.getLookControl().setLookAt(player);
@@ -809,10 +943,19 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (stack.isEmpty() && hand == net.minecraft.world.InteractionHand.MAIN_HAND) {
             if (!this.level().isClientSide && this.petCooldown <= 0) {
                 this.petCooldown = 20;
+                if (this.mind.isOffended()) {
+                    // ображений відвертається; але ласка потроху розтоплює
+                    this.mind.soften(0.75f);
+                    this.speaker.say(Speaker.Priority.NORMAL, "offended.pet");
+                    return InteractionResult.sidedSuccess(false);
+                }
+                boolean wasAsleep = this.mind.dozing;
+                this.mind.dozing = false; // погладили — прокинувся (і, може, знову задрімає)
                 this.mind.onPetted(player);
                 this.memory.record(MemoryEvent.PETTED, "", this.level().getGameTime());
+                this.gainXp(com.retuzik.skill.Skill.FRIENDSHIP, 1);
                 boolean shy = this.mind.relationship(player).trust < 0.25f;
-                this.speaker.say(Speaker.Priority.NORMAL, shy ? "petted_shy" : "petted");
+                this.speaker.say(Speaker.Priority.NORMAL, wasAsleep ? "petted_asleep" : null, shy ? "petted_shy" : "petted");
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
@@ -824,7 +967,9 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         boolean result = super.hurt(source, amount);
         if (result && !this.level().isClientSide) {
             Player byPlayer = source.getEntity() instanceof Player p ? p : null;
+            boolean wasAsleep = this.mind.dozing;
             this.mind.onHurt(amount, byPlayer);
+            if (wasAsleep) this.brain.stopAll();
             long now = this.level().getGameTime();
             if (byPlayer != null) {
                 this.memory.record(MemoryEvent.HURT_BY_PLAYER, "", now);
@@ -897,6 +1042,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         tag.put("Order", this.orderState.save());
         tag.put("Combat", this.combatStats.save());
         tag.putFloat("HomeScore", this.homeScore);
+        tag.putBoolean("Muted", this.muted);
         CompoundTag prog = new CompoundTag();
         this.progressStages.forEach((u, v) -> prog.putInt(u.toString(), v));
         tag.put("Progress", prog);
@@ -919,6 +1065,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         if (tag.contains("Order")) this.orderState.load(tag.getCompound("Order"));
         if (tag.contains("Combat")) this.combatStats.load(tag.getCompound("Combat"));
         this.homeScore = tag.getFloat("HomeScore");
+        this.muted = tag.getBoolean("Muted");
         this.progressStages.clear();
         CompoundTag prog = tag.getCompound("Progress");
         for (String k : prog.getAllKeys()) {

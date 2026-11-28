@@ -41,12 +41,13 @@ public class DepositActivity extends Activity {
         if (h == null || !h.dimension().equals(b.cat.level().dimension())) return null;
         BlockPos c = b.cat.places().nearest(Places.Kind.CHEST, h.dimension(), h.pos(), 12);
         if (c == null || !(b.cat.level().getBlockEntity(c) instanceof Container)) return null;
-        if (c.distSqr(b.cat.blockPosition()) > 48 * 48) return null;
+        if (c.distSqr(b.cat.blockPosition()) > (b.order().is(Order.DEPOSIT) ? 160 * 160 : 48 * 48)) return null;
         return c;
     }
 
     @Override
     public float score(Brain b) {
+        if (b.order().is(Order.DEPOSIT)) return this.homeChest(b) != null ? 0.88f : 0f;
         if (b.cat.level().getGameTime() < this.cooldownUntil || b.perception.threat > 0.1f) return 0;
         if (!(b.order().is(Order.FREE) || b.order().is(Order.HOME))) return 0;
         boolean learned = b.cat.skills().level(Skill.INDEPENDENCE) >= 4;
@@ -102,6 +103,7 @@ public class DepositActivity extends Activity {
         }
         b.cat.speaker().say(Speaker.Priority.NORMAL, moved > 0 ? "deposit.done" : "deposit.full");
         if (moved > 0) b.cat.gainXp(Skill.INDEPENDENCE, 3);
+        if (b.order().is(Order.DEPOSIT)) b.cat.clearOrder();
         this.cooldownUntil = level.getGameTime() + 1200;
         return false;
     }

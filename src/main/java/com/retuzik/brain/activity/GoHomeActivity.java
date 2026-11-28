@@ -39,7 +39,7 @@ public class GoHomeActivity extends Activity {
     public float score(Brain b) {
         BlockPos home = home(b);
         if (home == null) return 0;
-        if (b.order().is(Order.HOME)) return 0.9f;
+        if (b.order().is(Order.HOME) || b.order().is(Order.GUARD_HOME)) return 0.9f;
         if (!b.order().is(Order.FREE)) return 0;
         if (b.perception.threat > 0.2f) return 0;
         double d = Math.sqrt(b.cat.blockPosition().distSqr(home));
@@ -79,6 +79,7 @@ public class GoHomeActivity extends Activity {
                 this.repath = 40;
                 BlockPos step = goal;
                 if (d > 40) {
+                    // далеко — відрізками
                     Vec3 dir = Vec3.atCenterOf(goal).subtract(b.cat.position()).normalize().scale(36);
                     step = BlockPos.containing(b.cat.position().add(dir));
                     step = b.cat.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, step);
@@ -107,7 +108,7 @@ public class GoHomeActivity extends Activity {
         b.mind().dozing = false;
         b.sleeping = false;
         // за дорученням — лишається вдома; сам — до ранку
-        return b.order().is(Order.HOME) || b.perception.night;
+        return b.order().is(Order.HOME) || b.order().is(Order.GUARD_HOME) || b.perception.night;
     }
 
     @Override

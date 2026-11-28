@@ -45,6 +45,11 @@ public final class FaceAnimator {
 
         Expression expr = cat.getExpression();
         smoothTowards(f, expr, dt);
+        if (expr != f.lastExpr) {
+            // новий настрій — очі легенько «підстрибують»
+            if (f.lastExpr != null && expr != Expression.SLEEPING) f.popStart = now;
+            f.lastExpr = expr;
+        }
 
         // ---- службова кістка: анімації можуть примружити очі / змінити зіниці.
         // Рот анімації НЕ відкривають (і під час їжі теж) — лише вираз мордочки.
@@ -84,16 +89,48 @@ public final class FaceAnimator {
             f.saccadeX = (random.nextFloat() - 0.5f) * 0.10f;
             f.saccadeY = (random.nextFloat() - 0.5f) * 0.06f;
         }
-        float gxTarget = Mth.clamp(yaw / 70f, -1, 1) * 0.12f + f.saccadeX;
+        // переляканий — зіниці тремтять; цікавий — роззирається частіше
+        float tremble = expr == Expression.SCARED ? (random.nextFloat() - 0.5f) * 0.035f : 0f;
+        if (expr == Expression.CURIOUS && now + 0.8 < f.nextSaccadeAt) f.nextSaccadeAt -= dt * 0.6;
+        float gxTarget = Mth.clamp(yaw / 70f, -1, 1) * 0.12f + f.saccadeX + f.look + tremble;
         float gyTarget = -Mth.clamp(pitch / 45f, -1, 1) * 0.10f + f.saccadeY;
         float ga = 1 - (float) Math.exp(-dt * 18);
         f.gazeX += (gxTarget - f.gazeX) * ga;
         f.gazeY += (gyTarget - f.gazeY) * ga;
 
         // ---- очі
+        // як у справжнього кота: на яскравому світлі зіниці звужуються в щілинку, у темряві — круглі
+        float light = cat.level().getMaxLocalRawBrightness(cat.blockPosition()) / 15f;
+        float lightW = 1f, lightH = 1f;
+        if (expr == Expression.NEUTRAL || expr == Expression.CALM || expr == Expression.ANNOYED
+                || expr == Expression.TIRED || expr == Expression.ANGRY || expr == Expression.OFFENDED) {
+            lightW = 1.2f - 0.62f * light;
+            lightH = 0.95f + 0.2f * light;
+        }
+        f.lightW += (lightW - f.lightW) * (1 - (float) Math.exp(-dt * 2));
+        f.lightH += (lightH - f.lightH) * (1 - (float) Math.exp(-dt * 2));
         float pupilMul = 1 + 0.5f * ctrlPupil;
+        // «живі» очі: пульс, мерехтіння відблиску, підстрибування
+        float t = (float) now;
+        float pulse = 1f, shineMul = 1f;
+        switch (expr) {
+            case LOVE -> {
+                float beat = (t * 1.3f) % 1f;
+                pulse = 1f + 0.07f * (float) (Math.exp(-beat * 14) + 0.6 * Math.exp(-Math.max(0, beat - 0.22) * 14) * (beat > 0.22 ? 1 : 0));
+            }
+            case ANGRY -> pulse = 1f + 0.025f * Mth.sin(t * 7f);
+            case EXCITED, HAPPY -> shineMul = 1f + 0.22f * Mth.sin(t * 5.5f);
+            case CUTE -> shineMul = 1f + 0.12f * Mth.sin(t * 3f);
+            case HURT -> pulse = 1f + 0.04f * Mth.sin(t * 40f);
+            case SLEEPING -> pulse = 1f + 0.03f * Mth.sin(t * 1.6f);
+            default -> {}
+        }
+        double popT = now - f.popStart;
+        if (popT >= 0 && popT < 0.6) pulse += (float) (0.12 * Math.exp(-popT * 7) * Math.sin(popT * 22));
+        // під час моргання око трохи сплющується в ширину
+        float blinkWide = 1f + 0.08f * blink;
         for (int i = 0; i < 2; i++) {
-            applyEye(bones, f, SIDES[i], SGN[i], blink, pupilMul);
+            applyEye(bones, f, SIDES[i], SGN[i], blink, pupilMul, pulse, blinkWide, shineMul);
         }
 
         // ---- вуха (+ випадкове посмикування)
@@ -137,13 +174,7 @@ public final class FaceAnimator {
         // ---- руки й ноги як у звичайного гравця
         applyBody(bones, (float) (now * 20.0), limbSwing, limbSwingAmount);
 
-        // ---- рот
-        GeoBone mouth = bones.getBone("mouth");
-        if (mouth != null) {
-            float m = f.mouth;
-            mouth.setHidden(m < 0.02f);
-            mouth.setScaleY(Math.max(0.001f, m));
-        }
+    }
     }
 
     /**
@@ -191,14 +222,14 @@ public final class FaceAnimator {
     }
 
     private static void applyEye(AnimationProcessor<RetuzikEntity> bones, FaceState f, String side, int sgn,
-                                 float blink, float pupilMul) {
+                                 float blink, float pupilMul, float pulse, float blinkWide, float shineMul) {
         float vt = Math.min(f.vt, 1f - blink * (1f - Expression.CLOSED_SLIT));
         float vb = Math.min(f.vb, vt - 1f / N);
         // зіниці зсуваються в один бік світу: для правого ока «назовні» — це інший напрям
         float cx = f.pupilX + sgn * f.gazeX;
         float cy = f.pupilY + f.gazeY;
-        float pw = f.pupilW * pupilMul;
-        float ph = f.pupilH * pupilMul;
+        float pw = f.pupilW * pupilMul * f.lightW;
+        float ph = Math.min(0.95f, f.pupilH * pupilMul * f.lightH);
         float winH = Math.max(1e-3f, vt - vb);
 
         for (int r = 0; r < N; r++) {
@@ -212,6 +243,7 @@ public final class FaceAnimator {
             // заокруглення кутів відносно видимої частини ока (тому й прищур має мʼякі краї)
             float vc = (bot + top) / 2;
             float m = superHalf((vc - vb) / winH * 2f - 1f, EYE_ROUND);
+            m = 1f - f.round * (1f - m);
             float lo = Math.max(f.lo[r], 0.5f - 0.5f * m);
             float hi = Math.min(f.hi[r], 0.5f + 0.5f * m);
             float w = hi - lo;
@@ -247,13 +279,16 @@ public final class FaceAnimator {
             }
         }
 
-        shine(bones, "shine_big_" + side, f, sgn, cx + pw * 0.2f, cy + ph * 0.2f, 1.0f, pw, vb, vt);
-        shine(bones, "shine_small_" + side, f, sgn, cx - pw * 0.22f, cy - ph * 0.24f, 0.8f, pw, vb, vt);
+        // без зіниці (сердечко) відблиски ставимо відносно центру ока
+        float spw = Math.max(pw, f.pupilW < 0.05f ? 0.6f : 0f);
+        float scx = f.pupilW < 0.05f ? 0.5f + sgn * 0f : cx;
+        shine(bones, "shine_big_" + side, f, sgn, scx + spw * 0.2f, cy + ph * 0.2f, 1.0f * shineMul, spw, vb, vt);
+        shine(bones, "shine_small_" + side, f, sgn, scx - spw * 0.22f, cy - ph * 0.24f, 0.8f * shineMul, spw, vb, vt);
 
         GeoBone eye = bones.getBone("eye_" + side);
         if (eye != null) {
-            eye.setScaleX(f.eyeScale);
-            eye.setScaleY(f.eyeScale);
+            eye.setScaleX(f.eyeScale * pulse * blinkWide);
+            eye.setScaleY(f.eyeScale * pulse);
         }
     }
 
@@ -264,6 +299,7 @@ public final class FaceAnimator {
         float sc = f.shine * k * Math.min(1f, pw / 0.5f);
         int r = Mth.clamp((int) (v * N), 0, N - 1);
         float m = superHalf((v - vb) / Math.max(1e-3f, vt - vb) * 2f - 1f, EYE_ROUND);
+        m = 1f - f.round * (1f - m);
         float lo = Math.max(f.lo[r], 0.5f - 0.5f * m) + 0.06f;
         float hi = Math.min(f.hi[r], 0.5f + 0.5f * m) - 0.06f;
         boolean visible = v >= vb + 0.05f && v <= vt - 0.05f && u >= lo && u <= hi;
@@ -294,11 +330,12 @@ public final class FaceAnimator {
         f.pupilH += (t.pupilH - f.pupilH) * a;
         f.shine += (t.shine - f.shine) * a;
         f.eyeScale += (t.eyeScale - f.eyeScale) * a;
+        f.round += (t.round - f.round) * a;
+        f.look += (t.look - f.look) * b;
         f.earPitch += (e.earPitch - f.earPitch) * b;
         f.earSpread += (e.earSpread - f.earSpread) * b;
         f.headTilt += (e.headTilt - f.headTilt) * b;
         f.tailDrop += (e.tailDrop - f.tailDrop) * b;
-        f.mouth += (e.mouth - f.mouth) * a;
     }
 
     private static void snapTo(FaceState f, Expression e) {
@@ -313,10 +350,11 @@ public final class FaceAnimator {
         f.pupilH = t.pupilH;
         f.shine = t.shine;
         f.eyeScale = t.eyeScale;
+        f.round = t.round;
+        f.look = t.look;
         f.earPitch = e.earPitch;
         f.earSpread = e.earSpread;
         f.headTilt = e.headTilt;
         f.tailDrop = e.tailDrop;
-        f.mouth = e.mouth;
     }
 }

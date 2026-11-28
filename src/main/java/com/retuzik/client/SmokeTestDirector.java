@@ -176,6 +176,9 @@ public final class SmokeTestDirector {
                             cat.knowledge().raise("recipe:minecraft:stick", com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
                             cat.observer().seeItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
                                     com.retuzik.knowledge.Knowledge.Contact.EXAMINED, "given");
+                            // плани, про які «розповів», — щоб журнал показав підказки, як їх здійснити
+                            cat.plans().tick2s();
+                            cat.plans().toldAt = cat.level().getGameTime();
                         } else if (cur.action().startsWith("posture:")) {
                             if (cat.getVehicle() != null) {
                                 var v = cat.getVehicle();

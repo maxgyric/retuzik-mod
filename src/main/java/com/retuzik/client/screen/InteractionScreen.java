@@ -249,7 +249,7 @@ public class InteractionScreen extends Screen {
                     }
                 }
                 int col = (W - RAIL_W - 16 - 8) / 3;
-                int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * BTN_STEP + 6;
+                int bx = cx + 2 * (col + 4), by = cy + 12 + Group.CARE.orders.length * BTN_STEP + 6;
                 for (int i = 0; i < ACTIONS.length; i++) {
                     if (in(mx, my, bx, by + i * 17, col, 15)) {
                         PacketDistributor.sendToServer(new CatActionPayload(this.cat.getId(), ACTIONS[i]));
@@ -495,7 +495,7 @@ public class InteractionScreen extends Screen {
         int[] colX = {cx, cx + col + 4, cx + 2 * (col + 4)};
         int[] colY = {cy, cy, cy};
         Group[] place = {Group.MOVE, Group.WORK, Group.CARE, Group.DEFEND, Group.BUILD};
-        int[] placeCol = {0, 1, 2, 0, 2};
+        int[] placeCol = {0, 1, 2, 0, 1};
         for (int gi = 0; gi < place.length; gi++) {
             Group gr = place[gi];
             int c = placeCol[gi];
@@ -561,8 +561,8 @@ public class InteractionScreen extends Screen {
             }
         }
 
-        // колонка «Робота»: розмова, плани, вибачитися, рюкзак
-        int bx = cx + col + 4, by = cy + 12 + Group.WORK.orders.length * BTN_STEP + 6;
+        // колонка «Турбота», унизу: розмова, плани, вибачитися, рюкзак
+        int bx = cx + 2 * (col + 4), by = cy + 12 + Group.CARE.orders.length * BTN_STEP + 6;
         boolean offended = d.getBoolean("offended");
         this.actionButton(g, bx, by, col, Component.translatable("retuzik.ui.talk"), new ItemStack(Items.WRITABLE_BOOK), 0xFF6EC6FF, mouseX, mouseY, "talk");
         this.actionButton(g, bx, by + 17, col, Component.translatable("retuzik.ui.ask_plans"), new ItemStack(Items.MAP), 0xFF6EDC8C, mouseX, mouseY, "plans");
@@ -572,23 +572,6 @@ public class InteractionScreen extends Screen {
         if (in(mouseX, mouseY, bx, by + 17, col, 15)) this.tooltip = this.font.split(Component.translatable("retuzik.ui.ask_plans.tip"), 180);
         if (in(mouseX, mouseY, bx, by + 34, col, 15)) this.tooltip = this.font.split(Component.translatable(
                 offended ? "retuzik.ui.apologize.tip_offended" : "retuzik.ui.apologize.tip"), 180);
-
-        // колонка «Турбота»: портрет і остання репліка
-        int px = cx + 2 * (col + 4), py = cy + 12 + Group.CARE.orders.length * BTN_STEP + 4;
-        int ph = cy + H - 32 - py;
-        UiDraw.card(g, px, py, col, ph, 0xFF111520, UiDraw.alpha(moodColor(d.getString("expr")), 0.6f));
-        InventoryScreen.renderEntityInInventoryFollowsMouse(g, px + 1, py + 1, px + 44, py + ph - 1, 26, 0.0625f, mouseX, mouseY, this.cat);
-        Component said = this.cat.getSpeech();
-        List<FormattedCharSequence> lines = this.font.split(said == null || said.getString().isEmpty()
-                ? Component.translatable("retuzik.ui.silent").withStyle(s -> s.withItalic(true)) : said, col - 50);
-        int ly = py + 4;
-        for (int k = 0; k < lines.size() && ly < py + ph - 9; k++, ly += 9) {
-            g.pose().pushPose();
-            g.pose().translate(px + 46, ly, 0);
-            g.pose().scale(0.85f, 0.85f, 1);
-            g.drawString(this.font, lines.get(k), 0, 0, 0xFFDDE3EE, false);
-            g.pose().popPose();
-        }
     }
 
     private void actionButton(GuiGraphics g, int x, int y, int w, Component text, ItemStack icon, int color, int mx, int my, String id) {

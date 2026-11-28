@@ -1,0 +1,46 @@
+package com.retuzik.order;
+
+import java.util.Locale;
+
+/**
+ * Доручення від гравця (п. 13 ТЗ). Кожне справді запускає відповідне заняття мозку.
+ * danger — наскільки воно ризиковане сама по собі; effort — наскільки виснажливе.
+ */
+public enum Order {
+    FREE(0f, 0f, 0),           // «роби, що хочеш» — скасувати доручення
+    COME(0f, 0.05f, 0),        // підійди
+    FOLLOW(0.05f, 0.15f, 0),   // іди за мною
+    STAY(0f, 0f, 0),           // стій тут
+    HOME(0.05f, 0.15f, 0),     // іди додому
+    EXPLORE(0.25f, 0.35f, 3 * 60 * 20),
+    GATHER_WOOD(0.1f, 0.5f, 5 * 60 * 20),
+    GATHER_ORE(0.35f, 0.6f, 5 * 60 * 20),
+    GUARD(0.6f, 0.45f, 3 * 60 * 20),   // допоможи в бою
+    HUNT(0.25f, 0.4f, 3 * 60 * 20),
+    CRAFT(0f, 0.1f, 60 * 20),          // зроби собі інструмент
+    REST(0f, 0f, 0);
+
+    public final float danger;
+    public final float effort;
+    /** Скільки тіків доручення діє (0 — доки не скасують). */
+    public final int duration;
+
+    Order(float danger, float effort, int duration) {
+        this.danger = danger;
+        this.effort = effort;
+        this.duration = duration;
+    }
+
+    public String key() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    public String langKey() {
+        return "retuzik.order." + key();
+    }
+
+    public static Order byKey(String k) {
+        for (Order o : values()) if (o.key().equals(k)) return o;
+        return null;
+    }
+}

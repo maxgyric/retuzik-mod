@@ -23,6 +23,15 @@ public class ExploreActivity extends Activity {
 
     @Override
     public float score(Brain b) {
+        if (b.order().is(com.retuzik.order.Order.EXPLORE)) {
+            if (b.order().expired(b.cat.level().getGameTime())) {
+                b.cat.speaker().say(com.retuzik.dialogue.Speaker.Priority.NORMAL, "explore.done");
+                b.cat.clearOrder();
+                return 0;
+            }
+            return b.perception.threat > 0.4f ? 0.2f : 0.82f;
+        }
+        if (!b.order().is(com.retuzik.order.Order.FREE)) return 0;
         if (b.cat.level().getGameTime() < this.cooldownUntil) return 0;
         float s = 0.45f * b.personality().curiosity + 0.15f * b.personality().independence
                 + 0.2f * b.mind().emotions.get(Emotion.CURIOSITY)
@@ -43,9 +52,12 @@ public class ExploreActivity extends Activity {
 
     private Vec3 pickTarget(Brain b) {
         Player p = b.perception.player;
-        double leash = 8 + 10 * b.personality().independence;
+        int expl = b.cat.skills().level(com.retuzik.skill.Skill.EXPLORATION);
+        boolean ordered = b.order().is(com.retuzik.order.Order.EXPLORE);
+        double leash = (ordered ? 30 : 8 + 10 * b.personality().independence) + 2 * expl;
+        int range = (ordered ? 16 : 10) + expl;
         for (int i = 0; i < 6; i++) {
-            Vec3 v = LandRandomPos.getPos(b.cat, 10, 4);
+            Vec3 v = LandRandomPos.getPos(b.cat, range, 4);
             if (v == null) continue;
             if (p == null || v.distanceTo(p.position()) <= leash) return v;
         }
@@ -61,7 +73,10 @@ public class ExploreActivity extends Activity {
                 b.cat.getLookControl().setLookAt(b.cat.getX() + Math.cos(a) * 4, b.cat.getEyeY() - 0.5 + b.cat.getRandom().nextDouble(),
                         b.cat.getZ() + Math.sin(a) * 4);
             }
-            if (this.lookTicks == 30) b.mind().emotions.add(Emotion.CURIOSITY, 0.1f);
+            if (this.lookTicks == 30) {
+                b.mind().emotions.add(Emotion.CURIOSITY, 0.1f);
+                b.cat.gainXp(com.retuzik.skill.Skill.EXPLORATION, 1);
+            }
             return --this.lookTicks > 0;
         }
         return true;

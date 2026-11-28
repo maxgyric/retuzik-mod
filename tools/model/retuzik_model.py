@@ -43,6 +43,8 @@ SWATCH = {  # колір -> (u, v) центр 2x2 клітинки в регіо
     EYE_GREEN: (1, 1), PUPIL: (3, 1), FUR: (5, 1), SHINE: (7, 1),
     PINK: (1, 3), MOUTH: (3, 3),
 }
+# прозора клітинка: для «невидимих» кубів-орієнтирів (броня на чоботах)
+INVISIBLE_UV = (7, 3)
 # хвіст і вуха з «хутром» — регіон (56..64, 16..32) теж порожній у скіні
 TAIL_REGION = (56, 16)
 
@@ -81,6 +83,10 @@ def build_texture():
         for dy in (-1, 0):
             for dx in (-1, 0):
                 img.putpixel((u + dx, v + dy), (*color, 255))
+    iu, iv = INVISIBLE_UV
+    for dy in (-1, 0):
+        for dx in (-1, 0):
+            img.putpixel((iu + dx, iv + dy), (0, 0, 0, 0))
     # хвіст: чорне хутро з ледь помітними світлішими волосинками
     tx, ty = TAIL_REGION
     for y in range(ty, ty + 16):
@@ -200,10 +206,15 @@ def build_geometry():
     # порожні кістки в долонях: сюди рендер ставить предмет у руці
     bone("hand_r", "arm_r", [-6, 13, -1])
     bone("hand_l", "arm_l", [6, 13, -1])
+    # невидимі орієнтири для чобіт (броня на ногах рендериться двома частинами: штани й чоботи)
+    inv = {f: {"uv": [INVISIBLE_UV[0] - 0.5, INVISIBLE_UV[1] - 0.5], "uv_size": [1, 1]}
+           for f in ("north", "south", "east", "west", "up", "down")}
     bone("leg_r", "root", [-1.9, 12, 0], cubes=[box([-3.9, 0, -2], [4, 12, 4], [0, 16]),
                                                  box([-3.9, 0, -2], [4, 12, 4], [0, 32], inflate=0.25)])
     bone("leg_l", "root", [1.9, 12, 0], cubes=[box([-0.1, 0, -2], [4, 12, 4], [16, 48]),
                                                 box([-0.1, 0, -2], [4, 12, 4], [0, 48], inflate=0.25)])
+    bone("boot_r", "leg_r", [-1.9, 12, 0], cubes=[faced([-3.9, 0, -2], [4, 12, 4], inv)])
+    bone("boot_l", "leg_l", [1.9, 12, 0], cubes=[faced([-0.1, 0, -2], [4, 12, 4], inv)])
 
     # хвіст: виходить з поперека, спершу вниз-назад, потім закручується вгору
     tf = {f: {"uv": [56, 16], "uv_size": [2, 8]} for f in ("north", "south", "east", "west", "up", "down")}

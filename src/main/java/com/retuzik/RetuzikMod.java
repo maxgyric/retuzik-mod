@@ -24,6 +24,9 @@ public final class RetuzikMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, com.retuzik.config.RetuzikConfig.SPEC);
         ModEntities.ENTITIES.register(modBus);
         ModItems.ITEMS.register(modBus);
+        com.retuzik.registry.ModMenus.MENUS.register(modBus);
+        modBus.addListener(com.retuzik.network.RetuzikNetwork::register);
+        com.retuzik.event.RetuzikEvents.register();
 
         modBus.addListener(ModEntities::onAttributes);
         modBus.addListener(ModItems::onCreativeTabs);

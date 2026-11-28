@@ -1,6 +1,16 @@
 package com.retuzik.brain;
 
+import com.retuzik.brain.activity.BossEvadeActivity;
+import com.retuzik.brain.activity.CollectItemsActivity;
+import com.retuzik.brain.activity.CraftActivity;
+import com.retuzik.brain.activity.DepositActivity;
 import com.retuzik.brain.activity.ExploreActivity;
+import com.retuzik.brain.activity.FightActivity;
+import com.retuzik.brain.activity.GatherActivity;
+import com.retuzik.brain.activity.GoHomeActivity;
+import com.retuzik.brain.activity.HuntActivity;
+import com.retuzik.brain.activity.ShelterActivity;
+import com.retuzik.brain.activity.StayActivity;
 import com.retuzik.brain.activity.FleeActivity;
 import com.retuzik.brain.activity.FollowPlayerActivity;
 import com.retuzik.brain.activity.IdleActivity;
@@ -35,13 +45,25 @@ public final class Brain {
 
     public Brain(RetuzikEntity cat) {
         this.cat = cat;
+        // порядок не важливий — вирішують оцінки; тут лише перелік усього, що він уміє
         this.activities = List.of(
-                new FleeActivity(), new SeekFoodActivity(), new FollowPlayerActivity(), new RestActivity(),
-                new SocializeActivity(), new InvestigateActivity(), new ExploreActivity(), new IdleActivity());
+                new BossEvadeActivity(), new FleeActivity(), new FightActivity(), new SeekFoodActivity(),
+                new HuntActivity(), new StayActivity(), new FollowPlayerActivity(), new GoHomeActivity(),
+                new ShelterActivity(), new RestActivity(), new GatherActivity(GatherActivity.Mode.WOOD),
+                new GatherActivity(GatherActivity.Mode.ORE), new CraftActivity(), new CollectItemsActivity(),
+                new DepositActivity(), new SocializeActivity(), new InvestigateActivity(), new ExploreActivity(),
+                new IdleActivity());
     }
+
+    /** Спить (удома біля ліжка) — для потреб це відпочинок. */
+    public boolean sleeping;
 
     public Mind mind() {
         return this.cat.mind();
+    }
+
+    public com.retuzik.order.OrderState order() {
+        return this.cat.orderState();
     }
 
     public Personality personality() {
@@ -101,6 +123,7 @@ public final class Brain {
         this.current = next;
         this.currentScore = score;
         this.mind().dozing = false;
+        this.sleeping = false;
         if (next != null) {
             next.start(this);
             this.cat.onActivityStarted(next.id);

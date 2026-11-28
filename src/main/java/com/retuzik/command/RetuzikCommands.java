@@ -65,11 +65,91 @@ public final class RetuzikCommands {
                         .then(Commands.argument("category", StringArgumentType.greedyString())
                                 .executes(RetuzikCommands::sayCategory)))
                 .then(Commands.literal("journal").executes(RetuzikCommands::journal))
+                .then(Commands.literal("order")
+                        .then(Commands.argument("order", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(com.retuzik.order.Order.values()).map(com.retuzik.order.Order::key), b))
+                                .executes(RetuzikCommands::order)))
+                .then(Commands.literal("skill")
+                        .then(Commands.argument("skill", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(com.retuzik.skill.Skill.values()).map(com.retuzik.skill.Skill::key), b))
+                                .then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 10))
+                                        .executes(RetuzikCommands::skill))))
+                .then(Commands.literal("learn")
+                        .then(Commands.argument("key", StringArgumentType.greedyString())
+                                .executes(RetuzikCommands::learn)))
+                .then(Commands.literal("status").executes(RetuzikCommands::status))
+                .then(Commands.literal("home")
+                        .then(Commands.literal("here").executes(RetuzikCommands::homeHere))
+                        .then(Commands.literal("forget").executes(RetuzikCommands::homeForget)))
                 .then(Commands.literal("set")
                         .then(Commands.argument("what", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(SETTABLE, b))
                                 .then(Commands.argument("value", com.mojang.brigadier.arguments.FloatArgumentType.floatArg(0, 1))
                                         .executes(RetuzikCommands::setValue)))));
+    }
+
+    private static int order(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        var o = com.retuzik.order.Order.byKey(StringArgumentType.getString(c, "order"));
+        if (cat == null || o == null || !(c.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer sp)) {
+            c.getSource().sendFailure(Component.literal("Немає Ретузіка поруч або невідоме доручення"));
+            return 0;
+        }
+        cat.receiveOrder(sp, o);
+        c.getSource().sendSuccess(() -> Component.literal("Доручення: " + o.key() + " → зараз: " + cat.orderState().order.key()), false);
+        return 1;
+    }
+
+    private static int skill(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        var s = com.retuzik.skill.Skill.byKey(StringArgumentType.getString(c, "skill"));
+        if (cat == null || s == null) return 0;
+        int lvl = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "level");
+        cat.skills().setLevel(s, lvl);
+        c.getSource().sendSuccess(() -> Component.literal(s.label + " = " + lvl), false);
+        return 1;
+    }
+
+    /** Для перевірки: одразу «навчити» (напр. recipe:minecraft:wooden_pickaxe). */
+    private static int learn(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return 0;
+        String key = StringArgumentType.getString(c, "key").trim();
+        cat.knowledge().raise(key, com.retuzik.knowledge.KnowledgeLevel.PURPOSE);
+        c.getSource().sendSuccess(() -> Component.literal("Знає: " + key), false);
+        return 1;
+    }
+
+    private static int status(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return 0;
+        StringBuilder sb = new StringBuilder("Ретузік: ");
+        sb.append("знає ").append(cat.knowledge().size()).append(" речей; навички:");
+        for (var s : com.retuzik.skill.Skill.values()) sb.append(' ').append(s.key()).append('=').append(cat.skills().level(s));
+        var home = cat.places().home();
+        sb.append("; дім: ").append(home == null ? "немає" : home.pos().toShortString());
+        sb.append("; доручення: ").append(cat.orderState().order.key());
+        sb.append("; рюкзак вільно: ").append(cat.inventory().freeSlots());
+        c.getSource().sendSuccess(() -> Component.literal(sb.toString()), false);
+        return 1;
+    }
+
+    private static int homeHere(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return 0;
+        cat.places().remember(com.retuzik.memory.Places.Kind.HOME, cat.level().dimension(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition()));
+        c.getSource().sendSuccess(() -> Component.literal("Дім тут"), false);
+        return 1;
+    }
+
+    private static int homeForget(CommandContext<CommandSourceStack> c) {
+        RetuzikEntity cat = nearest(c.getSource());
+        if (cat == null) return 0;
+        cat.places().clear(com.retuzik.memory.Places.Kind.HOME);
+        c.getSource().sendSuccess(() -> Component.literal("Дім забуто"), false);
+        return 1;
     }
 
     @Nullable

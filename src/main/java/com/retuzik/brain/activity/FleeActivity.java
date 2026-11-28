@@ -25,6 +25,10 @@ public class FleeActivity extends Activity {
         if (t < 0.12f) return 0;
         float fear = b.mind().emotions.get(Emotion.FEAR);
         float s = t * (1.25f - b.personality().courage) * 0.9f + fear * 0.3f;
+        // досвідчений боєць тікає рідше (крім кріперів — від них тікають усі)
+        boolean creeper = b.perception.scariest instanceof net.minecraft.world.entity.monster.Creeper;
+        if (!creeper) s *= 1f - 0.06f * b.cat.skills().level(com.retuzik.skill.Skill.COMBAT);
+        if (b.order().is(com.retuzik.order.Order.GUARD) && !creeper) s *= 0.7f;
         if (b.cat.getHealth() < b.cat.getMaxHealth() * 0.4f) s += 0.2f;
         return clamp01(s);
     }

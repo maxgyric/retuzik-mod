@@ -44,6 +44,11 @@ public final class Memory {
 
     /** Записати подію. @return true, якщо це перший раз (для цього типу й предмета). */
     public boolean record(MemoryEvent type, String subject, long time) {
+        return this.record(type, subject, time, type.importance >= 2);
+    }
+
+    /** toJournal — чи вартий перший раз запису в журнал пригод (напр. лише цінні знахідки). */
+    public boolean record(MemoryEvent type, String subject, long time, boolean toJournal) {
         recent.addFirst(new Recent(type, subject, time));
         while (recent.size() > SHORT_CAP) recent.removeLast();
 
@@ -54,7 +59,7 @@ public final class Memory {
 
         String key = type.key() + ":" + subject;
         boolean first = firsts.add(key);
-        if (first && type.importance >= 2) {
+        if (first && toJournal) {
             journal.add(new JournalEntry(type, subject, time));
             if (journal.size() > JOURNAL_CAP) this.trimJournal();
         }
@@ -91,6 +96,20 @@ public final class Memory {
     public long lastTime(MemoryEvent type) {
         Counter c = counters.get(type);
         return c == null ? -1 : c.last;
+    }
+
+    /** Додати запис у журнал без підрахунку (для подій, що вже враховані). */
+    public void journalAdd(MemoryEvent type, String subject, long time) {
+        journal.add(new JournalEntry(type, subject, time));
+        if (journal.size() > JOURNAL_CAP) this.trimJournal();
+    }
+
+    public boolean hasFirstKey(String key) {
+        return firsts.contains(key);
+    }
+
+    public int firstsCount() {
+        return firsts.size();
     }
 
     public List<JournalEntry> journal() {

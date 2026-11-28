@@ -1280,6 +1280,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
                 && !source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
             // як звичайний моб: падає (анімація смерті), а за 2 с відроджується
             if (this.reviveIn <= 0) {
+                com.retuzik.RetuzikMod.LOGGER.info("[Retuzik] упав ({}), відродиться за 2 с", source.getMsgId());
                 this.reviveIn = 40;
                 this.deathTime = 0;
                 this.pendingDeath = source;
@@ -1316,6 +1317,7 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         }
         if (this.deathTime < 20) this.deathTime++;
         if (--this.reviveIn <= 0) {
+            com.retuzik.RetuzikMod.LOGGER.info("[Retuzik] відроджується");
             this.deathTime = 0;
             DamageSource src = this.pendingDeath != null ? this.pendingDeath : this.damageSources().generic();
             this.pendingDeath = null;

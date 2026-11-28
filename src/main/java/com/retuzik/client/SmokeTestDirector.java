@@ -76,7 +76,7 @@ public final class SmokeTestDirector {
             new Shot("32_sleep_bed", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:2", false, 25),
             new Shot("33_crouch", Expression.SURPRISED, 70, 2.6f, 0.8f, "crouch", false, 15),
             new Shot("34_faint", Expression.SLEEPING, 35, 2.8f, 0.3f, "posture:3", false, 25),
-            new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 14));
+            new Shot("35_death", Expression.HURT, 70, 2.8f, 0.6f, "die", false, 6));
 
     private static boolean active;
     private static boolean worldRequested;
@@ -193,6 +193,7 @@ public final class SmokeTestDirector {
                             cat.setPosture(RetuzikEntity.POSTURE_STAND);
                             cat.setPose(net.minecraft.world.entity.Pose.STANDING);
                             cat.hurt(cat.damageSources().generic(), 1000f);
+                            RetuzikMod.LOGGER.info("[Retuzik smoke] die: hp {} dead {} removed {} pos {}", cat.getHealth(), cat.isDeadOrDying(), cat.isRemoved(), cat.position());
                         } else if ("inventory".equals(cur.action())) {
                             var sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
                             cat.openInventoryFor(sp);

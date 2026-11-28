@@ -240,7 +240,7 @@ public final class FaceAnimator {
                 float breath = Mth.sin(now * 1.6f) * 0.03f;
                 root.setRotZ(half);
                 root.setPosY(6f);
-                root.setPosX(-14f);
+                root.setPosX(14f);
                 body.setRotX(-0.12f + breath);
                 legR.setRotX(1.0f);
                 legL.setRotX(1.15f);
@@ -256,7 +256,7 @@ public final class FaceAnimator {
                 // на спині, лапи розкинуті
                 root.setRotX(half);
                 root.setPosY(4f);
-                root.setPosZ(-15f);
+                root.setPosZ(15f);
                 armR.setRotZ(0.9f);
                 armL.setRotZ(-0.9f);
                 armR.setRotX(0f);

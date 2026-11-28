@@ -769,30 +769,30 @@ public class InteractionScreen extends Screen {
             g.pose().popPose();
         }
         // що дасть наступний рівень
-        MutableComponent next = Component.empty();
+        MutableComponent nextLv = Component.empty();
         if (level >= 10) {
-            next.append(Component.translatable("retuzik.ui.max_level").withColor(0xFFD166));
+            nextLv.append(Component.translatable("retuzik.ui.max_level").withColor(0xFFD166));
         } else {
-            next.append(Component.translatable("retuzik.ui.next_level", level + 1).withColor(0xFFD166)).append(" ");
+            nextLv.append(Component.translatable("retuzik.ui.next_level", level + 1).withColor(0xFFD166)).append(" ");
             boolean any = false;
             for (Skill.Perk pk : s.perks) {
                 if (pk.level() != level + 1) continue;
-                if (any) next.append(", ");
-                next.append(Component.translatable("retuzik.perk." + s.key() + "." + pk.key()).withColor(s.color));
+                if (any) nextLv.append(", ");
+                nextLv.append(Component.translatable("retuzik.perk." + s.key() + "." + pk.key()).withColor(s.color));
                 any = true;
             }
-            if (any) next.append(" + ");
-            next.append(Component.translatable(s.langKey() + ".per_level").withColor(0xE9EDF5));
+            if (any) nextLv.append(" + ");
+            nextLv.append(Component.translatable(s.langKey() + ".per_level").withColor(0xE9EDF5));
         }
         g.pose().pushPose();
         g.pose().translate(dx, cy + 61, 0);
         g.pose().scale(0.85f, 0.85f, 1);
-        g.drawString(this.font, UiDraw.fit(this.font, next, (int) (dw / 0.85f)), 0, 0, 0xFFFFE08A, false);
+        g.drawString(this.font, UiDraw.fit(this.font, nextLv, (int) (dw / 0.85f)), 0, 0, 0xFFFFE08A, false);
         g.pose().popPose();
         if (in(mouseX, mouseY, dx, cy + 22, dw, 48)) {
             List<FormattedCharSequence> tip = new ArrayList<>();
             tip.addAll(this.font.split(train, 220));
-            tip.addAll(this.font.split(next, 220));
+            tip.addAll(this.font.split(nextLv, 220));
             this.tooltip = tip;
         }
 

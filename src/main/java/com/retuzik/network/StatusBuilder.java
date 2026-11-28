@@ -133,13 +133,13 @@ public final class StatusBuilder {
         // плани — лише ті, про які він сам розповів (за останню добу)
         if (cat.level().getGameTime() - cat.plans().toldAt < 24000) {
             ListTag pl = new ListTag();
-            for (var p : cat.plans().active()) {
+            for (var pln : cat.plans().active()) {
                 CompoundTag x = new CompoundTag();
-                x.putString("type", p.type.name().toLowerCase(java.util.Locale.ROOT));
-                x.putString("target", p.target);
-                x.putInt("amount", p.amount);
-                x.putInt("progress", p.progress);
-                x.putLong("deadline", p.deadlineDay - cat.level().getDayTime() / 24000L);
+                x.putString("type", pln.type.name().toLowerCase(java.util.Locale.ROOT));
+                x.putString("target", pln.target);
+                x.putInt("amount", pln.amount);
+                x.putInt("progress", pln.progress);
+                x.putLong("deadline", pln.deadlineDay - cat.level().getDayTime() / 24000L);
                 pl.add(x);
             }
             t.put("plans", pl);

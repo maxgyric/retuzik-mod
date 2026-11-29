@@ -40,6 +40,8 @@ public final class CatSettings {
     public boolean breakBlocks = true;
     public boolean followThroughPortals = true;
     public boolean sounds = true;
+    /** Одразу кидати тобі здобуте за дорученням (вимкнено: усе лишається в його рюкзаку). */
+    public boolean giveLoot = false;
     private final EnumMap<Group, Float> weights = new EnumMap<>(Group.class);
 
     public CatSettings() {
@@ -85,6 +87,7 @@ public final class CatSettings {
                 case "blocks" -> this.breakBlocks = Boolean.parseBoolean(value);
                 case "portals" -> this.followThroughPortals = Boolean.parseBoolean(value);
                 case "sounds" -> this.sounds = Boolean.parseBoolean(value);
+                case "give" -> this.giveLoot = Boolean.parseBoolean(value);
                 default -> {
                     if (key.startsWith("w.")) this.setWeight(Group.valueOf(key.substring(2).toUpperCase(Locale.ROOT)), Float.parseFloat(value));
                 }
@@ -102,6 +105,7 @@ public final class CatSettings {
         t.putBoolean("blocks", this.breakBlocks);
         t.putBoolean("portals", this.followThroughPortals);
         t.putBoolean("sounds", this.sounds);
+        t.putBoolean("give", this.giveLoot);
         CompoundTag w = new CompoundTag();
         this.weights.forEach((g, v) -> w.putFloat(g.key(), v));
         t.put("weights", w);
@@ -115,6 +119,7 @@ public final class CatSettings {
         if (t.contains("blocks")) this.breakBlocks = t.getBoolean("blocks");
         if (t.contains("portals")) this.followThroughPortals = t.getBoolean("portals");
         if (t.contains("sounds")) this.sounds = t.getBoolean("sounds");
+        if (t.contains("give")) this.giveLoot = t.getBoolean("give");
         CompoundTag w = t.getCompound("weights");
         for (Group g : Group.values()) if (w.contains(g.key())) this.setWeight(g, w.getFloat(g.key()));
     }

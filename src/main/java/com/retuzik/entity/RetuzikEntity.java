@@ -847,6 +847,15 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
         return true;
     }
 
+    /** Скільки разів стрибнув (для автотестів: «стрибає на місці»). */
+    public int jumpsDebug;
+
+    @Override
+    public void jumpFromGround() {
+        this.jumpsDebug++;
+        super.jumpFromGround();
+    }
+
     /** Стрибнути (від радості чи щоб кудись дістати). */
     public void hop() {
         if (this.onGround()) this.jumpFromGround();
@@ -869,7 +878,8 @@ public class RetuzikEntity extends PathfinderMob implements GeoEntity {
      * @return скільки штук кинув
      */
     public int deliverToIssuer(java.util.function.Predicate<ItemStack> what) {
-        if (this.orderState.issuer == null) return 0;
+        // за замовчуванням здобуте лишається в його рюкзаку (забереш сама або «Віддай усе»)
+        if (this.orderState.issuer == null || !this.settings.giveLoot) return 0;
         Player p = this.level().getPlayerByUUID(this.orderState.issuer);
         if (p == null || !p.isAlive() || p.distanceToSqr(this) > 10 * 10) return 0;
         int n = 0;

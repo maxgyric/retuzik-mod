@@ -167,4 +167,50 @@ public final class AutonomyGameTests {
         within(h, "picksFlowersAsHobby", 700, () -> cat.inventory().count(s -> s.is(Items.POPPY)) >= 1,
                 () -> "Не збирав квітів: заняття " + cat.brain().currentLabel() + ", маків " + cat.inventory().count(s -> s.is(Items.POPPY)));
     }
+
+    /** Справжній ліс (дуби й берези з генератора світу): рубає швидко, без «стрибків на місці». */
+    @GameTest(template = "forest24", timeoutTicks = 1820)
+    public static void chopsRealForest(GameTestHelper h) {
+        forest(h, 0);
+    }
+
+    /** Те саме з навичкою Будівництво 1 (підставляє блоки під себе в кроні). */
+    @GameTest(template = "forest24", timeoutTicks = 1820)
+    public static void chopsRealForestClimbing(GameTestHelper h) {
+        forest(h, 1);
+    }
+
+    private static void forest(GameTestHelper h, int building) {
+        var level = h.getLevel();
+        var reg = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
+        int[][] trees = {{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
+        int planted = 0;
+        for (int i = 0; i < trees.length; i++) {
+            var key = i % 3 == 2 ? net.minecraft.data.worldgen.features.TreeFeatures.BIRCH : net.minecraft.data.worldgen.features.TreeFeatures.OAK;
+            var f = reg.getHolderOrThrow(key).value();
+            if (f.place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(1000 + i),
+                    h.absolutePos(new BlockPos(trees[i][0], 2, trees[i][1])))) planted++;
+        }
+        final int plantedF = planted;
+        RetuzikEntity cat = cat(h, new BlockPos(12, 2, 12));
+        cat.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+        cat.skills().setLevel(com.retuzik.skill.Skill.BUILDING, building);
+        if (building > 0) cat.inventory().add(new ItemStack(Items.DIRT, 16));
+        order(cat, Order.GATHER_WOOD);
+        int[] firstLog = {-1};
+        java.util.function.IntSupplier logs = () -> cat.inventory().count(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+        String name = "chopsRealForest" + (building > 0 ? "Climbing" : "");
+        for (int t = 1; t <= 1800; t++) {
+            final int tick = t;
+            h.runAfterDelay(t, () -> {
+                if (firstLog[0] < 0 && logs.getAsInt() > 0) firstLog[0] = tick;
+                if (tick % 200 == 0) RetuzikMod.LOGGER.info("[Retuzik test] {} t={} колод {} стрибків {} заняття {} рух {} стан {}", name, tick,
+                        logs.getAsInt(), cat.jumpsDebug, cat.brain().currentLabel(), cat.movement().status(), cat.brain().currentDebug());
+            });
+        }
+        within(h, name, 1800, () -> logs.getAsInt() >= 14,
+                () -> "Рубає повільно: дерев " + plantedF + ", колод " + logs.getAsInt() + ", перша колода на тіку " + firstLog[0]
+                        + ", стрибків " + cat.jumpsDebug + ", заняття " + cat.brain().currentLabel() + ", причина " + cat.recentFailure()
+                        + ", рух " + cat.movement().status() + ", стан " + cat.brain().currentDebug());
+    }
 }

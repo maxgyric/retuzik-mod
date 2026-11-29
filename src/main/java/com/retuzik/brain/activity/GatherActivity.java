@@ -396,7 +396,7 @@ public class GatherActivity extends Activity {
     public boolean tick(Brain b) {
         if (b.order().is(this.order()) && b.order().expired(b.cat.level().getGameTime())) {
             if (this.backToBuild(b)) return false;
-            b.cat.speaker().say(Speaker.Priority.NORMAL, "gather.done");
+            this.sayDone(b);
             b.cat.clearOrder();
             return false;
         }
@@ -445,7 +445,7 @@ public class GatherActivity extends Activity {
             if (b.order().is(this.order()) && this.findTarget(b)) return true;
             if (b.order().is(this.order())) {
                 if (this.backToBuild(b)) return false;
-                b.cat.speaker().say(Speaker.Priority.NORMAL, "gather.done");
+                this.sayDone(b);
                 b.cat.clearOrder();
             } else {
                 this.cooldownUntil = b.cat.level().getGameTime() + 2400;
@@ -533,6 +533,16 @@ public class GatherActivity extends Activity {
             this.stand = null;
         }
         return true;
+    }
+
+    /** Готово: якщо віддавати одразу не треба — сказати, що все в рюкзаку. */
+    private void sayDone(Brain b) {
+        int n = b.cat.inventory().count(this::wanted);
+        if (!b.cat.settings().giveLoot && n > 0) {
+            b.cat.speaker().say(Speaker.Priority.NORMAL, new SpeechArgs().count(n), "gather.done.kept");
+        } else {
+            b.cat.speaker().say(Speaker.Priority.NORMAL, "gather.done");
+        }
     }
 
     /** Для автотестів: стан роботи. */

@@ -1164,7 +1164,7 @@ public class InteractionScreen extends Screen {
     }
 
     // ================================================================= НАЛАШТУВАННЯ
-    private static final String[] TOGGLES = {"auto", "chest", "blocks", "portals", "sounds"};
+    private static final String[] TOGGLES = {"auto", "chest", "blocks", "portals", "sounds", "give"};
     private static final float[] CHAT_STEPS = {0f, 0.5f, 1f, 1.5f, 2f};
 
     private void send(String action) {

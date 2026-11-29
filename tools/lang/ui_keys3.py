@@ -9,9 +9,9 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'main', 'resou
 K = {
     # доручення
     'retuzik.order.gather_stone': ('Добудь каменю', 'Добудь камня', 'Get stone'),
-    'retuzik.order.gather_stone.desc': ('Копає природний камінь кіркою (без кірки — землю, пісок, гравій) і віддає тобі.',
-                                        'Копает природный камень киркой (без кирки — землю, песок, гравий) и отдаёт тебе.',
-                                        'Mines natural stone with a pickaxe (dirt, sand or gravel without one) and hands it to you.'),
+    'retuzik.order.gather_stone.desc': ('Копає природний камінь кіркою (без кірки — землю, пісок, гравій) собі в рюкзак.',
+                                        'Копает природный камень киркой (без кирки — землю, песок, гравий) себе в рюкзак.',
+                                        'Mines natural stone with a pickaxe (dirt, sand or gravel without one) into his backpack.'),
     'retuzik.order.walk': ('Погуляй', 'Погуляй', 'Go for a walk'),
     'retuzik.order.walk.desc': ('Іде гуляти далеко сам (можна й уночі), роздивляється нові місця, збирає цікаве й повертається до тебе з розповіддю.',
                                 'Уходит гулять далеко сам (можно и ночью), разглядывает новые места, собирает интересное и возвращается к тебе с рассказом.',
@@ -108,6 +108,11 @@ K = {
     'retuzik.fail.search_gather_wood': ('обійшов околиці — дерев немає', 'обошёл окрестности — деревьев нет', 'searched around — no trees'),
     'retuzik.fail.search_gather_ore': ('обійшов околиці — відкритої руди немає', 'обошёл окрестности — открытой руды нет', 'searched around — no exposed ore'),
     'retuzik.fail.search_gather_stone': ('обійшов околиці — немає що копати', 'обошёл окрестности — нечего копать', 'searched around — nothing to dig'),
+    'retuzik.ui.set.give': ('Одразу віддавати здобуте', 'Сразу отдавать добытое', 'Hand over loot right away'),
+    'retuzik.ui.set.give.tip': ('Увімкнено — кидає тобі те, що добув за дорученням. Вимкнено — усе лишається в його рюкзаку (забереш у вкладці «Інвентар» чи дорученням «Віддай усе»).',
+                                'Включено — бросает тебе то, что добыл по поручению. Выключено — всё остаётся в его рюкзаке (заберёшь во вкладке «Инвентарь» или поручением «Отдай всё»).',
+                                'On — throws you whatever he gathered on your order. Off — it all stays in his backpack (take it in the Inventory tab or with "Give me everything").'),
+    'retuzik.ui.set.sounds.tip': ('Нявкання й мурчання (тон залежить від настрою).', 'Мяуканье и мурлыканье (тон зависит от настроения).', 'Meowing and purring (pitch follows his mood).'),
     'subtitles.retuzik.cat.pet': ('Ретузік мурчить від ласки', 'Ретузик мурлычет от ласки', 'Retuzik purrs happily'),
 }
 

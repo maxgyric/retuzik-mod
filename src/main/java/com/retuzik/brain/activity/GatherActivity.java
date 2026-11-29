@@ -465,7 +465,7 @@ public class GatherActivity extends Activity {
             // між ним і колодою листя? — спершу прорубати його (як гравець)
             BlockPos block = this.obstruction(b, target);
             if (block != null) {
-                this.clearing = block;
+                this.clearing = block.immutable();
                 br.start(block);
                 return true;
             }
@@ -516,7 +516,7 @@ public class GatherActivity extends Activity {
             // підійти не вдається: спершу спробувати прорубатися крізь листя, інакше — пояснити й узяти інше
             BlockPos block = this.obstruction(b, target);
             if (block != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(block)) <= 4.4) {
-                this.clearing = block;
+                this.clearing = block.immutable();
                 br.start(block);
                 this.stuckTicks = 120;
                 return true;
@@ -681,7 +681,7 @@ public class GatherActivity extends Activity {
         // лінія погляду до колоди перекрита листям? — рубати те, що ближче
         BlockPos see = this.obstruction(b, target);
         if (see != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(see)) <= 4.4 && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(target)) < 7) {
-            this.clearing = see;
+            this.clearing = see.immutable();
             br.start(see);
             this.tunnelSteps++;
             return true;

@@ -174,6 +174,12 @@ public final class AutonomyGameTests {
         forest(h, 0);
     }
 
+    /** Густий ліс, як у справжньому світі: низька крона, кущі, трава, горбки — і без сокири. */
+    @GameTest(template = "forest24", timeoutTicks = 2420)
+    public static void chopsDenseForestByHand(GameTestHelper h) {
+        forest(h, -1);
+    }
+
     /** Те саме з навичкою Будівництво 1 (підставляє блоки під себе в кроні). */
     @GameTest(template = "forest24", timeoutTicks = 1820)
     public static void chopsRealForestClimbing(GameTestHelper h) {
@@ -187,7 +193,25 @@ public final class AutonomyGameTests {
             h.setBlock(new BlockPos(x, 1, z), Blocks.GRASS_BLOCK);
         }
         int planted = 0;
-        int[][] trees = {{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
+        boolean dense = building < 0;
+        int[][] trees = dense
+                ? new int[][]{{4, 4}, {9, 3}, {14, 5}, {19, 4}, {3, 9}, {16, 10}, {20, 9}, {4, 15}, {8, 19}, {14, 18}, {19, 16}, {9, 8}, {15, 14}}
+                : new int[][]{{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
+        if (dense) {
+            // горбки й трава
+            var rnd = net.minecraft.util.RandomSource.create(7);
+            for (int x = 0; x < 24; x++) for (int z = 0; z < 24; z++) {
+                int r = rnd.nextInt(10);
+                if (r == 0 && Math.abs(x - 12) + Math.abs(z - 12) > 2) {
+                    h.setBlock(new BlockPos(x, 2, z), Blocks.GRASS_BLOCK);
+                    h.setBlock(new BlockPos(x, 1, z), Blocks.DIRT);
+                } else if (r < 4) {
+                    h.setBlock(new BlockPos(x, 2, z), Blocks.SHORT_GRASS);
+                } else if (r == 4) {
+                    h.setBlock(new BlockPos(x, 2, z), Blocks.FERN);
+                }
+            }
+        }
         for (int i = 0; i < trees.length; i++) {
             // як ванільний дуб/береза: стовбур 4–6, крона 5×5 на два шари (без випадкових кутів) і 3×3 на два шари
             boolean birch = i % 3 == 2;
@@ -195,9 +219,14 @@ public final class AutonomyGameTests {
             var log = birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
             var leaf = (birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES).defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
             int x0 = trees[i][0], z0 = trees[i][1];
+            h.setBlock(new BlockPos(x0, 1, z0), Blocks.GRASS_BLOCK);
             for (int y = 0; y < height; y++) h.setBlock(new BlockPos(x0, 2 + y, z0), log);
             int top = 2 + height - 1;
-            for (int y = top - 2; y <= top + 1; y++) {
+            if (dense) {
+                // кущик листя біля стовбура на рівні землі
+                for (Direction d : Direction.Plane.HORIZONTAL) if ((i + d.ordinal()) % 3 == 0) h.setBlock(new BlockPos(x0, 2, z0).relative(d), leaf);
+            }
+            for (int y = top - (dense ? 3 : 2); y <= top + 1; y++) {
                 int r = y <= top - 1 ? 2 : 1;
                 for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                     if (Math.abs(dx) == r && Math.abs(dz) == r && ((x0 + y + dz) % 2 == 0 || y == top + 1)) continue;
@@ -211,14 +240,16 @@ public final class AutonomyGameTests {
         RetuzikMod.LOGGER.info("[Retuzik test] ліс: посаджено {} з {}, під ногами {}", planted, trees.length,
                 level.getBlockState(h.absolutePos(new BlockPos(12, 1, 12))));
         RetuzikEntity cat = cat(h, new BlockPos(12, 2, 12));
-        cat.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
-        cat.skills().setLevel(com.retuzik.skill.Skill.BUILDING, building);
+        if (!dense) cat.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+        cat.skills().setLevel(com.retuzik.skill.Skill.BUILDING, Math.max(0, building));
         if (building > 0) cat.inventory().add(new ItemStack(Items.DIRT, 16));
         order(cat, Order.GATHER_WOOD);
         int[] firstLog = {-1};
         java.util.function.IntSupplier logs = () -> cat.inventory().count(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
-        String name = "chopsRealForest" + (building > 0 ? "Climbing" : "");
-        for (int t = 1; t <= 1800; t++) {
+        String name = dense ? "chopsDenseForestByHand" : "chopsRealForest" + (building > 0 ? "Climbing" : "");
+        int limit = dense ? 2400 : 1800;
+        int need = dense ? 12 : 14;
+        for (int t = 1; t <= limit; t++) {
             final int tick = t;
             h.runAfterDelay(t, () -> {
                 if (firstLog[0] < 0 && logs.getAsInt() > 0) firstLog[0] = tick;
@@ -226,7 +257,11 @@ public final class AutonomyGameTests {
                         logs.getAsInt(), cat.jumpsDebug, cat.brain().currentLabel(), cat.movement().status(), cat.brain().currentDebug());
             });
         }
-        within(h, name, 1800, () -> logs.getAsInt() >= 14,
+        within(h, name, limit, () -> {
+                    boolean ok = logs.getAsInt() >= need;
+                    if (ok) RetuzikMod.LOGGER.info("[Retuzik test] {}: перша колода на тіку {}, стрибків {}", name, firstLog[0], cat.jumpsDebug);
+                    return ok;
+                },
                 () -> "Рубає повільно: дерев " + plantedF + ", колод " + logs.getAsInt() + ", перша колода на тіку " + firstLog[0]
                         + ", стрибків " + cat.jumpsDebug + ", заняття " + cat.brain().currentLabel() + ", причина " + cat.recentFailure()
                         + ", рух " + cat.movement().status() + ", стан " + cat.brain().currentDebug());

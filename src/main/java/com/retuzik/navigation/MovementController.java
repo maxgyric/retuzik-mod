@@ -97,7 +97,10 @@ public final class MovementController {
         return this.lastPathInfo.isEmpty() ? this.status : this.status + " (" + this.lastPathInfo + ")";
     }
 
+    private int finalStepTicks;
+
     private void resetProgress() {
+        this.finalStepTicks = 0;
         this.repathIn = 0;
         this.noProgressChecks = 0;
         this.recoveryStage = 0;
@@ -142,6 +145,24 @@ public final class MovementController {
         // гравець відійшов — знову в дорогу (з невеликим запасом, щоб не смикатися)
         if (this.arrived && dist < this.stopDist + 1.5) return;
         this.arrived = false;
+
+        // останній крок (менше ~1.6 блока до точки): пошук шляху тут каже «вже на місці» і не веде,
+        // тож доходимо самі — інакше стояв би й «вибирався», стрибаючи на місці
+        double dy = goal.y - this.cat.getY();
+        if (this.targetEntity == null && dist < 1.6 && dy > -1.5 && dy < 1.2) {
+            this.cat.getNavigation().stop();
+            this.cat.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, Math.min(this.speed, 1.0));
+            if (dy > 0.5 && this.cat.onGround() && this.cat.horizontalCollision) this.cat.getJumpControl().jump();
+            this.status = "підходить";
+            this.noProgressChecks = 0;
+            // не виходить підійти впритул за 1.5 с — вважаємо, що дійшов (ближче вже не треба)
+            if (++this.finalStepTicks > 30) {
+                this.arrived = true;
+                this.finalStepTicks = 0;
+            }
+            return;
+        }
+        this.finalStepTicks = 0;
 
         // гравець дуже далеко (летить/скаче) — наздогнати телепортом
         if (this.targetEntity instanceof Player p && dist > FAR_TELEPORT_DIST && this.canTeleportNow(p)) {

@@ -58,6 +58,8 @@ public class GatherActivity extends Activity {
     private final java.util.Map<BlockPos, Long> skip = new java.util.HashMap<>();
     /** Пробивається крізь листя до стовбура (як гравець, що прорубує гущавину). */
     private boolean tunnel;
+    private boolean tunnelApproached;
+    private int approachTicks;
     private int tunnelSteps;
     private double tunnelBest;
     @Nullable
@@ -460,7 +462,8 @@ public class GatherActivity extends Activity {
             return true;
         }
         double reach = b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(target));
-        if (reach <= 4.4) {
+        // дійшов до місця — дотягнеться й трохи далі (лапа сягає ~4.8)
+        if (reach <= 4.4 || (this.stand != null && b.cat.movement().hasArrived() && reach <= 4.75)) {
             b.cat.movement().stop();
             // між ним і колодою листя? — спершу прорубати його (як гравець)
             BlockPos block = this.obstruction(b, target);
@@ -487,9 +490,9 @@ public class GatherActivity extends Activity {
                 double hd = Math.sqrt(b.cat.blockPosition().distSqr(new BlockPos(target.getX(), b.cat.getBlockY(), target.getZ())));
                 if (hd < 24) {
                     this.tunnel = true;
+                    this.tunnelApproached = false;
                     this.tunnelSteps = 0;
                     this.tunnelBest = Double.MAX_VALUE;
-                    b.cat.movement().moveTo(target, b.speed(1.0), 2.0);
                     this.stuckTicks = 0;
                     return true;
                 }
@@ -508,9 +511,14 @@ public class GatherActivity extends Activity {
             }
             b.cat.movement().moveTo(this.stand, b.speed(1.0), 0.3);
             this.stuckTicks = 0;
-        } else if (b.cat.movement().hasArrived() && this.stuckTicks > 20) {
-            // дійшов, а не дістає — ще ближче до самої колоди
-            b.cat.movement().moveTo(target, b.speed(0.8), 1.2);
+        } else if (b.cat.movement().hasArrived() && this.stuckTicks > 20 && this.mode == Mode.WOOD) {
+            // дійшов, а не дістає — пробиратися ближче напряму (крізь листя)
+            this.tunnel = true;
+                    this.tunnelApproached = false;
+            this.tunnelSteps = 0;
+            this.tunnelBest = Double.MAX_VALUE;
+            this.stuckTicks = 0;
+            return true;
         }
         if (++this.stuckTicks > 200) {
             // підійти не вдається: спершу спробувати прорубатися крізь листя, інакше — пояснити й узяти інше
@@ -523,6 +531,7 @@ public class GatherActivity extends Activity {
             }
             if (this.mode == Mode.WOOD) {
                 this.tunnel = true;
+                    this.tunnelApproached = false;
                 this.tunnelSteps = 0;
                 this.tunnelBest = Double.MAX_VALUE;
                 this.stuckTicks = 0;
@@ -677,7 +686,19 @@ public class GatherActivity extends Activity {
             this.queue.clear();
             return true;
         }
-        if (b.cat.movement().hasTarget() && !b.cat.movement().hasArrived() && b.cat.getNavigation().isInProgress()) return true;
+        // спершу — звичайним шляхом якомога ближче, а далі вже крок за кроком крізь листя
+        if (this.tunnelSteps == 0 && !this.tunnelApproached && hd > 3) {
+            this.tunnelApproached = true;
+            this.approachTicks = 0;
+            b.cat.movement().moveTo(target, b.speed(1.0), 2.5);
+            return true;
+        }
+        if (b.cat.movement().hasTarget() && !b.cat.movement().hasArrived() && ++this.approachTicks < 200
+                && (b.cat.getNavigation().isInProgress() || this.approachTicks < 15)) {
+            this.stuckTicks = Math.min(this.stuckTicks, 100);
+            return true;
+        }
+        b.cat.movement().stop();
         // лінія погляду до колоди перекрита листям? — рубати те, що ближче
         BlockPos see = this.obstruction(b, target);
         if (see != null && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(see)) <= 4.4 && b.cat.getEyePosition().distanceTo(Vec3.atCenterOf(target)) < 7) {

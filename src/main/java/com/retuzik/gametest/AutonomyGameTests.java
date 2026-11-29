@@ -186,14 +186,26 @@ public final class AutonomyGameTests {
             h.setBlock(new BlockPos(x, 0, z), Blocks.DIRT);
             h.setBlock(new BlockPos(x, 1, z), Blocks.GRASS_BLOCK);
         }
-        var reg = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
-        int[][] trees = {{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
         int planted = 0;
+        int[][] trees = {{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
         for (int i = 0; i < trees.length; i++) {
-            var key = i % 3 == 2 ? net.minecraft.data.worldgen.features.TreeFeatures.BIRCH : net.minecraft.data.worldgen.features.TreeFeatures.OAK;
-            var f = reg.getHolderOrThrow(key).value();
-            if (f.place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(1000 + i),
-                    h.absolutePos(new BlockPos(trees[i][0], 2, trees[i][1])))) planted++;
+            // як ванільний дуб/береза: стовбур 4–6, крона 5×5 на два шари (без випадкових кутів) і 3×3 на два шари
+            boolean birch = i % 3 == 2;
+            int height = 4 + (i * 7) % 3 + (birch ? 1 : 0);
+            var log = birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
+            var leaf = (birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES).defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+            int x0 = trees[i][0], z0 = trees[i][1];
+            for (int y = 0; y < height; y++) h.setBlock(new BlockPos(x0, 2 + y, z0), log);
+            int top = 2 + height - 1;
+            for (int y = top - 2; y <= top + 1; y++) {
+                int r = y <= top - 1 ? 2 : 1;
+                for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                    if (Math.abs(dx) == r && Math.abs(dz) == r && ((x0 + y + dz) % 2 == 0 || y == top + 1)) continue;
+                    BlockPos q = new BlockPos(x0 + dx, y, z0 + dz);
+                    if (h.getLevel().getBlockState(h.absolutePos(q)).isAir()) h.setBlock(q, leaf);
+                }
+            }
+            planted++;
         }
         final int plantedF = planted;
         RetuzikMod.LOGGER.info("[Retuzik test] ліс: посаджено {} з {}, під ногами {}", planted, trees.length,

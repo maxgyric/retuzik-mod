@@ -182,6 +182,10 @@ public final class AutonomyGameTests {
 
     private static void forest(GameTestHelper h, int building) {
         var level = h.getLevel();
+        for (int x = 0; x < 24; x++) for (int z = 0; z < 24; z++) {
+            h.setBlock(new BlockPos(x, 0, z), Blocks.DIRT);
+            h.setBlock(new BlockPos(x, 1, z), Blocks.GRASS_BLOCK);
+        }
         var reg = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE);
         int[][] trees = {{5, 5}, {11, 4}, {17, 6}, {4, 12}, {18, 12}, {6, 18}, {12, 19}, {17, 17}};
         int planted = 0;
@@ -192,6 +196,8 @@ public final class AutonomyGameTests {
                     h.absolutePos(new BlockPos(trees[i][0], 2, trees[i][1])))) planted++;
         }
         final int plantedF = planted;
+        RetuzikMod.LOGGER.info("[Retuzik test] ліс: посаджено {} з {}, під ногами {}", planted, trees.length,
+                level.getBlockState(h.absolutePos(new BlockPos(12, 1, 12))));
         RetuzikEntity cat = cat(h, new BlockPos(12, 2, 12));
         cat.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
         cat.skills().setLevel(com.retuzik.skill.Skill.BUILDING, building);
